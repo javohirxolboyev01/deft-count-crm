@@ -16,9 +16,10 @@ import { xlsxToRows } from './sheets/routes';
 // operator barcha ochiq lead'larni ko'radi, "kim gaplashdi" lead_call.user_id'dan olinadi.
 // TODO(tasdiqlash): ikkinchi operator qo'shilsa, lead.operator_id va taqsimlash kerak bo'ladi.
 
-const OPEN = ['NEW', 'NO_ANSWER', 'CALL_LATER', 'MEETING'] as const;
-const CLOSED = ['HAS_ACCOUNTANT', 'REJECTED'] as const;
-const RESULTS = ['NO_ANSWER', 'CALL_LATER', 'MEETING', 'HAS_ACCOUNTANT', 'REJECTED', 'WON'] as const;
+// V57: SEND_MESSAGE («Xabar yuborish») — ochiq, WRONG_NUMBER («Noto'g'ri raqam») — yopiq
+const OPEN = ['NEW', 'NO_ANSWER', 'CALL_LATER', 'MEETING', 'SEND_MESSAGE'] as const;
+const CLOSED = ['HAS_ACCOUNTANT', 'REJECTED', 'WRONG_NUMBER'] as const;
+const RESULTS = ['NO_ANSWER', 'CALL_LATER', 'MEETING', 'SEND_MESSAGE', 'HAS_ACCOUNTANT', 'REJECTED', 'WRONG_NUMBER', 'WON'] as const;
 /** Keyingi qo'ng'iroq kuni majburiy natijalar */
 const NEEDS_DATE = ['CALL_LATER', 'MEETING'];
 const list = (xs: readonly string[]) => xs.map((x) => `'${x}'`).join(', ');

@@ -496,7 +496,8 @@ export interface ReviewItem {
 }
 
 // ---------- Sotuv operatori: yangi firmalar (lead) ----------
-export type LeadStatus = 'NEW' | 'NO_ANSWER' | 'CALL_LATER' | 'MEETING' | 'HAS_ACCOUNTANT' | 'REJECTED' | 'WON' | 'CONVERTED';
+export type LeadStatus =
+  | 'NEW' | 'NO_ANSWER' | 'CALL_LATER' | 'MEETING' | 'SEND_MESSAGE' | 'HAS_ACCOUNTANT' | 'REJECTED' | 'WRONG_NUMBER' | 'WON' | 'CONVERTED';
 export type LeadResult = Exclude<LeadStatus, 'NEW' | 'CONVERTED'>;
 export type LeadView = 'today' | 'open' | 'closed' | 'won' | 'converted' | 'all';
 

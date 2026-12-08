@@ -31,14 +31,16 @@ const STATUS_CLS: Record<LeadStatus, string> = {
   NO_ANSWER: 'border-blue-300 bg-blue-50 text-blue-700',
   CALL_LATER: 'border-soon-border bg-soon-bg text-soon',
   MEETING: 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-700 dark:bg-brand-950/40 dark:text-brand-300',
+  SEND_MESSAGE: 'border-indigo-300 bg-indigo-50 text-indigo-700',
   HAS_ACCOUNTANT: 'border-gray-300 bg-gray-100 text-gray-500',
   REJECTED: 'border-red-200 bg-red-50 text-red-700',
+  WRONG_NUMBER: 'border-orange-300 bg-orange-50 text-orange-700',
   WON: 'border-done-border bg-done-bg text-done',
   CONVERTED: 'border-done-border bg-done-bg text-done',
 };
-const RESULTS: LeadResult[] = ['NO_ANSWER', 'CALL_LATER', 'MEETING', 'HAS_ACCOUNTANT', 'REJECTED', 'WON'];
+const RESULTS: LeadResult[] = ['NO_ANSWER', 'CALL_LATER', 'MEETING', 'SEND_MESSAGE', 'HAS_ACCOUNTANT', 'REJECTED', 'WRONG_NUMBER', 'WON'];
 /** Ochiq natijalar: keyingi qo'ng'iroq kuni bor; CALL_LATER/MEETING'da majburiy */
-const OPEN_RESULTS: LeadResult[] = ['NO_ANSWER', 'CALL_LATER', 'MEETING'];
+const OPEN_RESULTS: LeadResult[] = ['NO_ANSWER', 'CALL_LATER', 'MEETING', 'SEND_MESSAGE'];
 const NEEDS_DATE: LeadResult[] = ['CALL_LATER', 'MEETING'];
 const tomorrowIso = () => DateTime.fromISO(todayIso()).plus({ days: 1 }).toISODate()!;
 
@@ -197,7 +199,7 @@ function LeadDialog({ id, onClose, onConvert }: { id: number | null; onClose: ()
             {!converted && (
               <section className="space-y-3 rounded-lg border border-gray-200 p-3">
                 <h3 className="text-sm font-semibold text-foreground">{t('leads.callTitle')}</h3>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('leads.result')}>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={t('leads.result')}>
                   {RESULTS.map((r) => (
                     <button
                       key={r}
@@ -224,6 +226,8 @@ function LeadDialog({ id, onClose, onConvert }: { id: number | null; onClose: ()
                 )}
                 {call.result === 'WON' && <p className="text-xs text-done">{t('leads.wonHint')}</p>}
                 {(call.result === 'HAS_ACCOUNTANT' || call.result === 'REJECTED') && <p className="text-xs text-gray-500">{t('leads.closedHint')}</p>}
+                {call.result === 'WRONG_NUMBER' && <p className="text-xs text-gray-500">{t('leads.wrongNumberHint')}</p>}
+                {call.result === 'SEND_MESSAGE' && <p className="text-xs text-gray-500">{t('leads.sendMessageHint')}</p>}
               </section>
             )}
 
@@ -452,8 +456,8 @@ export default function Leads() {
     const b = st?.byStatus ?? {};
     const sum = (...xs: LeadStatus[]) => xs.reduce((n, x) => n + (b[x] ?? 0), 0);
     if (v === 'today') return st?.dueToday;
-    if (v === 'open') return sum('NEW', 'NO_ANSWER', 'CALL_LATER', 'MEETING');
-    if (v === 'closed') return sum('HAS_ACCOUNTANT', 'REJECTED');
+    if (v === 'open') return sum('NEW', 'NO_ANSWER', 'CALL_LATER', 'MEETING', 'SEND_MESSAGE');
+    if (v === 'closed') return sum('HAS_ACCOUNTANT', 'REJECTED', 'WRONG_NUMBER');
     if (v === 'won') return b.WON ?? 0;
     if (v === 'converted') return b.CONVERTED ?? 0;
     return undefined;

@@ -209,6 +209,22 @@ describe('nomzodni qo\'lda qo\'shish', () => {
   });
 });
 
+describe('V57: xabar yuborish va noto\'g\'ri raqam', () => {
+  it('xabar yuborish — ochiq, kun saqlanadi; noto\'g\'ri raqam — yopiq, kun o\'chadi', async () => {
+    const id = (await O.post('/api/leads', { name: 'XABAR FIRMA', phone: '90 321 65 87' })).body.id;
+    const sent = await O.post(`/api/leads/${id}/calls`, { result: 'SEND_MESSAGE', comment: 'Telegramga taklif', nextCallDate: tomorrow() });
+    expect(sent.body).toMatchObject({ status: 'SEND_MESSAGE', nextCallDate: tomorrow() });
+    expect((await O.get('/api/leads?view=open&pageSize=200')).body.items.map((l: any) => l.id)).toContain(id);
+    expect((await O.get('/api/leads?view=today&pageSize=200')).body.items.map((l: any) => l.id)).not.toContain(id);
+
+    const wrong = await O.post(`/api/leads/${id}/calls`, { result: 'WRONG_NUMBER', nextCallDate: tomorrow() });
+    expect(wrong.body).toMatchObject({ status: 'WRONG_NUMBER', nextCallDate: null });
+    expect((await O.get('/api/leads?view=closed&pageSize=200')).body.items.map((l: any) => l.id)).toContain(id);
+    expect((await O.get('/api/leads?view=open&pageSize=200')).body.items.map((l: any) => l.id)).not.toContain(id);
+    expect((await L.get('/api/leads/stats')).body.byResult).toMatchObject({ SEND_MESSAGE: 1, WRONG_NUMBER: 1 });
+  });
+});
+
 describe('normalizePhone', () => {
   it('998..., 9 xonali va bo\'sh', () => {
     expect(normalizePhone('998901855999')).toBe('+998901855999');
