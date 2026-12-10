@@ -104,12 +104,15 @@ function LeadDialog({ id, onClose, onConvert }: { id: number | null; onClose: ()
     onError: onErr,
   });
   const saveCall = useMutation({
-    mutationFn: () =>
-      api.post(`/leads/${id}/calls`, {
+    mutationFn: async () => {
+      // Operator raqamni yozib, «Kontaktlarni saqlash»ni bosmay natijani saqlasa raqam yo'qolardi — avval kontaktlar saqlanadi
+      if (contactsChanged) await api.patch(`/leads/${id}`, { phone: contacts.phone || null, director: contacts.director || null });
+      return api.post(`/leads/${id}/calls`, {
         result: call.result,
         comment: call.comment || null,
         nextCallDate: call.result && OPEN_RESULTS.includes(call.result) ? call.nextCallDate || null : null,
-      }),
+      });
+    },
     onSuccess: () => {
       const won = call.result === 'WON';
       toast.success(t(won ? 'leads.transferred' : 'leads.saved'));
