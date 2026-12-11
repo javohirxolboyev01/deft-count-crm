@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui/states';
 import { useAuth } from './lib/auth';
+import { useVersionCheck } from './lib/version';
 import type { Role } from './lib/types';
 import Login from './pages/Login';
 
@@ -57,6 +58,7 @@ const S: Role[] = ['LEADER', 'ACCOUNTANT'];
 
 /** Asosiy loader faqat loyiha ochilganda: auth tekshiruvi va birinchi sahifa kodi yuklanguncha */
 export default function App() {
+  useVersionCheck();
   return (
     <Suspense fallback={<Loading className="h-screen animate-none" />}>
       <Routes>

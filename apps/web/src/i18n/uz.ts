@@ -1,5 +1,5 @@
 const uz = {
-  app: { name: 'Buxgalteriya CRM' },
+  app: { name: 'Buxgalteriya CRM', newVersion: "Dasturning yangi versiyasi chiqdi. Ochiq ishingizni saqlab, sahifani yangilang.", reload: 'Yangilash' },
   months: ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'],
   weekdaysShort: ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'],
   common: {
@@ -375,7 +375,6 @@ const uz = {
     kpi: { due: "Bugun qo'ng'iroq qilish kerak", today: 'Bugun gaplashildi', todayFirms: '{{n}} ta firma', week: 'Shu hafta', month: 'Shu oy', won: "Shu oy mijoz bo'ldi" },
     monthResults: 'Shu oy natijalari', noPhone: "Raqam yo'q", overdue: "kuni o'tgan",
     stir: 'STIR', registered: "Ro'yxatdan o'tgan", director: 'Direktor', phone: 'Telefon', phoneHint: "Bir nechta raqam vergul bilan", address: 'Manzil',
-    saveContacts: 'Saqlash',
     callTitle: "Qo'ng'iroq natijasi", result: 'Natija', comment: 'Izoh', commentPlaceholder: 'Nima deyishdi? Masalan: "dushanba qiling", "buxgalteri bor"…',
     nextCall: "Keyingi qo'ng'iroq kuni", meetingDate: 'Uchrashuv kuni', saveCall: 'Saqlash', transfer: "Rahbarga o'tkazish",
     wonHint: "Firma rahbarga o'tadi: rahbar buxgalter biriktiradi. Shundan keyin bu firma sizning ro'yxatingizda ko'rinmaydi.",

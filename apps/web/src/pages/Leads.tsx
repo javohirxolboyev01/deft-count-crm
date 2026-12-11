@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Handshake, Phone, PhoneCall, PhoneForwarded, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -95,23 +95,24 @@ function LeadDialog({ id, onClose, onConvert }: { id: number | null; onClose: ()
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['leads'] });
   const onErr = (e: unknown) => toast.error(errorText(e, t));
-  const saveContacts = useMutation({
-    mutationFn: () => api.patch(`/leads/${id}`, { phone: contacts.phone || null, director: contacts.director || null }),
-    onSuccess: () => {
-      toast.success(t('leads.saved'));
-      void refresh();
-    },
-    onError: onErr,
-  });
-  const saveCall = useMutation({
+  // Ikki marta tez bosilsa ikkinchi so'rov ketmasin: isPending keyingi render'da yangilanadi, tugma o'chguncha
+  // ikkinchi bosish ham o'tib, ikkita qo'ng'iroq yozuvi qolardi
+  const busy = useRef(false);
+  // Bitta «Saqlash»: o'zgargan kontakt (raqam/direktor) va tanlangan natija birga saqlanadi.
+  // Oldin kontakt uchun alohida tugma bor edi — operator faqat pastdagisini bosib, raqam yo'qolardi.
+  // Natija tanlanmasa ham raqamni saqlash mumkin (raqam topildi, qo'ng'iroq hali qilinmagan).
+  const save = useMutation({
     mutationFn: async () => {
-      // Operator raqamni yozib, «Kontaktlarni saqlash»ni bosmay natijani saqlasa raqam yo'qolardi — avval kontaktlar saqlanadi
       if (contactsChanged) await api.patch(`/leads/${id}`, { phone: contacts.phone || null, director: contacts.director || null });
-      return api.post(`/leads/${id}/calls`, {
+      if (!call.result) return;
+      await api.post(`/leads/${id}/calls`, {
         result: call.result,
         comment: call.comment || null,
-        nextCallDate: call.result && OPEN_RESULTS.includes(call.result) ? call.nextCallDate || null : null,
+        nextCallDate: OPEN_RESULTS.includes(call.result) ? call.nextCallDate || null : null,
       });
+    },
+    onSettled: () => {
+      busy.current = false;
     },
     onSuccess: () => {
       const won = call.result === 'WON';
@@ -155,9 +156,13 @@ function LeadDialog({ id, onClose, onConvert }: { id: number | null; onClose: ()
             {!converted && (
               <Button
                 variant={call.result === 'WON' ? 'success' : 'default'}
-                disabled={!call.result || dateMissing}
-                loading={saveCall.isPending}
-                onClick={() => saveCall.mutate()}
+                disabled={(!call.result && !contactsChanged) || dateMissing}
+                loading={save.isPending}
+                onClick={() => {
+                  if (busy.current) return;
+                  busy.current = true;
+                  save.mutate();
+                }}
               >
                 {call.result === 'WON' ? t('leads.transfer') : t('leads.saveCall')}
               </Button>
@@ -192,11 +197,6 @@ function LeadDialog({ id, onClose, onConvert }: { id: number | null; onClose: ()
                 <div>{lead.address || '—'}</div>
               </div>
               {lead.phone && <div className="sm:col-span-2"><Phones phone={lead.phone} /></div>}
-              {contactsChanged && (
-                <div className="sm:col-span-2">
-                  <Button size="sm" variant="secondary" loading={saveContacts.isPending} onClick={() => saveContacts.mutate()}>{t('leads.saveContacts')}</Button>
-                </div>
-              )}
             </div>
 
             {!converted && (

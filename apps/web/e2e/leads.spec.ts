@@ -57,12 +57,15 @@ test('operator: rahbar baza yuklaydi, operator qo\'ng\'iroq qiladi, "Mijoz bo\'l
   await op.getByText('"E2E SULTAN" MCHJ').click();
   let dlg = op.getByRole('dialog');
   await dlg.getByLabel('Telefon').fill('+998901112233');
-  await dlg.getByRole('button', { name: 'Saqlash' }).first().click();
   await dlg.getByRole('radio', { name: 'Keyinroq qiling' }).click();
   await dlg.getByLabel('Izoh').fill('Dushanba kuni qiling, direktor safarda');
   await shot(op, '3-operator-call');
-  await dlg.getByRole('button', { name: 'Saqlash' }).last().click();
+  await dlg.getByRole('button', { name: 'Saqlash', exact: true }).click();
   await expect(dlg).toBeHidden();
+  // Bitta «Saqlash» raqamni ham saqlaydi (oldin alohida tugma bosilmasa raqam yo'qolardi): sahifa qayta ochilganda ham turadi
+  await op.reload();
+  await op.getByRole('tab', { name: /Hammasi/ }).click();
+  await expect(op.getByRole('row', { name: /E2E SULTAN/ }).getByText('+998 90 111 22 33')).toBeVisible();
 
   // Ikkinchi firma: mijoz bo'ldi -> rahbarga o'tadi va operator ro'yxatidan yo'qoladi
   await op.getByText('"E2E BAKER" MCHJ').click();
