@@ -286,11 +286,10 @@ class CdrIndex:
             return
         if not uniqueid:
             return
-        # Kanal ichki raqamlari: ish vaqtidagi kiruvchi (ring group) — ko'targan xodim faqat dstchannel'da
-        # ('PJSIP/1006-00000039'), yozuv nomi esa in_<raqam>_<ichki>_<HHMMSS>.wav
+   
         peers = tuple(m.group(1) for m in (CHANNEL_PEER.match(f.get(k) or "") for k in ("channel", "dstchannel")) if m)
         row = ((digits(f.get("src")), digits(f.get("dst"))) + peers, uniqueid, f.get("disposition") == "ANSWERED")
-        # usegmtime noma'lum: mahalliy va GMT talqini — 5 soat farq, raqamlar ham mos kelishi kerak
+
         for epoch in {time.mktime(t), calendar.timegm(t)}:
             self.buckets.setdefault(int(epoch // 60), []).append((epoch, row))
 
@@ -362,8 +361,7 @@ class Recorder(threading.Thread):
                 if mtime > now - REC_MIN_AGE_SEC or mtime < self.since:
                     continue
                 out.append((mtime, rel, full, ext))
-        # Yangilari birinchi va bo'lak-bo'lak: katta arxiv (birinchi ishga tushish) yuklanayotganda ham
-        # yangi qo'ng'iroq yozuvi keyingi aylanishda (2–3 daqiqada) chiqadi
+
         return sorted(out, reverse=True)[:REC_BATCH]
 
     def encode(self, full, ext):
@@ -399,7 +397,7 @@ class Recorder(threading.Thread):
     def resolve(self, rel, mtime):
         """(uniqueid | None, kutish kerakmi)"""
         if UNIQUEID_IN_NAME.search(os.path.basename(rel)):
-            return None, False  # CRM nomdan oladi
+            return None, False
         clues = name_clues(rel, mtime)
         if not clues:
             return None, False
@@ -420,7 +418,7 @@ class Recorder(threading.Thread):
                 for mtime, rel, full, ext in files:
                     uniqueid, wait = self.resolve(rel, mtime)
                     if wait:
-                        continue  # CDR qatori hali yozilmagan — keyingi aylanishda
+                        continue 
                     try:
                         res = self.send(rel, full, ext, uniqueid)
                     except urllib.error.HTTPError as e:
@@ -429,8 +427,7 @@ class Recorder(threading.Thread):
                         res = {"rejected": e.code, "detail": e.read()[:200].decode("utf-8", "replace")}
                         log("CRM yozuvni qabul qilmadi: %s %s" % (rel, res))
                     self.done[rel] = res.get("id") or res.get("skipped") or res.get("rejected") or True
-                    # Holat fayli katta arxivda ~1 MB: har 10 ta yozuvda saqlanadi (to'xtab qolsa takror
-                    # yuborilganini CRM X-Source-Path bo'yicha tanib, qayta saqlamaydi)
+                 
                     if len(self.done) % 10 == 0:
                         self.save()
                     if "id" in res:
@@ -439,7 +436,7 @@ class Recorder(threading.Thread):
                     time.sleep(REC_PACE_SEC)
                 if files:
                     self.save()
-                # To'liq bo'lak bo'lsa — arxiv davom etmoqda, kutmasdan keyingisi
+         
                 delay = 1 if len(files) == REC_BATCH else REC_SCAN_SEC
             except urllib.error.HTTPError as e:
                 log("CRM xatosi (yozuv) %s: %s" % (e.code, e.read()[:300].decode("utf-8", "replace")))
@@ -464,7 +461,7 @@ class AmiWatcher(threading.Thread):
         self.port = int(os.environ.get("AMI_PORT", "5038"))
         self.user = os.environ.get("AMI_USER", "").strip()
         self.secret = os.environ.get("AMI_SECRET", "")
-        self.active = {}  # callId -> {"at", "answered"}
+        self.active = {} 
         self.outbox = queue.Queue(maxsize=500)
 
     # ---- CRM'ga yuborish ----
@@ -478,8 +475,7 @@ class AmiWatcher(threading.Thread):
         try:
             self.outbox.put_nowait(msg)
         except queue.Full:
-            pass  # CRM uzoq vaqt javob bermasa: eski jonli xabarning ma'nosi yo'q
-
+            pass 
     def sender(self):
         while True:
             msg = self.outbox.get()
@@ -523,7 +519,7 @@ class AmiWatcher(threading.Thread):
             st["answered"] = True
             self.emit("ANSWER", call_id, ext=m.group(1) if m else None)
         elif name == "Hangup":
-            # Asl (kiruvchi) kanal uzilganda: uning Uniqueid = Linkedid. Asterisk 11'da Linkedid yo'q — Uniqueid
+          
             uid = ev.get("uniqueid")
             if uid in self.active and (not ev.get("linkedid") or ev.get("linkedid") == uid):
                 del self.active[uid]
@@ -567,7 +563,7 @@ class AmiWatcher(threading.Thread):
                 self.session()
             except PermissionError as e:
                 log(str(e))
-                delay = 300  # parol noto'g'ri: Asterisk'ni urinishlar bilan bezovta qilmaslik
+                delay = 300
             except (OSError, TimeoutError) as e:
                 log("AMI'ga ulanib bo'lmadi: %s" % e)
                 delay = min(delay * 2, 60)
