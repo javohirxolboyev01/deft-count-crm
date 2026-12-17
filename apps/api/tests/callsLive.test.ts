@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../src/config';
+import { contactForNumber } from '../src/modules/calls';
 
 // SSE o'rniga: kimga qaysi hodisa ketgani yoziladi
 const sent: { userId: number; event: string; data: any }[] = [];
@@ -33,8 +34,8 @@ beforeAll(async () => {
   await pool.query(`UPDATE app_user SET phone_ext = '300' WHERE id = $1`, [op]);
   clientId = (await one(
     pool,
-    `INSERT INTO client (stir, name, name_normalized, phone, accountant_id, status)
-     VALUES ('300000001', 'ALFA MCHJ', 'alfa mchj', '+998 90 123-45-67', $1, 'ACTIVE') RETURNING id`,
+    `INSERT INTO client (stir, name, name_normalized, contact_person, phone, accountant_id, status)
+     VALUES ('300000001', 'ALFA MCHJ', 'alfa mchj', 'Karimov Anvar, Saidova Dilnoza', '+998 90 123-45-67, +998 93 555-66-77', $1, 'ACTIVE') RETURNING id`,
     [team.acc1],
   ))!.id;
   leadId = (await one(
@@ -57,10 +58,22 @@ describe("Jonli kiruvchi qo'ng'iroq (/api/calls/live)", () => {
     await live({ event: 'RING', callId: 'c1', number: '+998901234567', exts: ['101', '102'] }).expect(200);
     const leader = to(team.leader, 'call-ring');
     expect(leader).toHaveLength(1);
-    expect(leader[0].data.client).toEqual({ id: clientId, name: 'ALFA MCHJ', accountantName: 'Aziza', canOpen: true });
+    expect(leader[0].data.client).toEqual({
+      id: clientId,
+      name: 'ALFA MCHJ',
+      contactPerson: 'Karimov Anvar',
+      accountantName: 'Aziza',
+      canOpen: true,
+    });
     expect(to(team.acc1, 'call-ring')[0].data.client).toMatchObject({ id: clientId, canOpen: true });
     // Boshqa buxgalterning mijozi: nomi ko'rinadi, kartasi ochilmaydi
-    expect(to(team.acc2, 'call-ring')[0].data.client).toEqual({ id: clientId, name: 'ALFA MCHJ', accountantName: 'Aziza', canOpen: false });
+    expect(to(team.acc2, 'call-ring')[0].data.client).toEqual({
+      id: clientId,
+      name: 'ALFA MCHJ',
+      contactPerson: 'Karimov Anvar',
+      accountantName: 'Aziza',
+      canOpen: false,
+    });
     expect(to(op)).toHaveLength(0);
 
     // Ring group: takroriy RING qayta yuborilmaydi
@@ -82,11 +95,54 @@ describe("Jonli kiruvchi qo'ng'iroq (/api/calls/live)", () => {
     expect(to(team.acc1, 'call-ring')[0].data.lead).toBeNull();
   });
 
+  it("oxirgi qo'ng'iroq: mijozning istalgan raqami, joriy qo'ng'iroqsiz, ring group'da javob berilgani", async () => {
+    // Mijozning boshqa raqamidan (935556677) chiquvchi va undan oldingi javobsiz; joriy qo'ng'iroq (c5) — chiqmasin
+    const ins = (key: string, uid: string, dir: string, num: string, at: string, disp: string, billsec: number, userId: number | null) =>
+      pool.query(
+        `INSERT INTO call_log (source_key, uniqueid, direction, external_number, user_id, started_at, billsec, disposition, raw)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '{}')`,
+        [key, uid, dir, num, userId, at, billsec, disp],
+      );
+    await ins('k1', 'u1', 'IN', '901234567', '2026-12-10T09:00:00Z', 'NO ANSWER', 0, null);
+    await ins('k2', 'u2', 'OUT', '935556677', '2026-12-15T10:00:00Z', 'NO ANSWER', 0, team.acc2);
+    await ins('k3', 'u2', 'OUT', '935556677', '2026-12-15T10:00:00Z', 'ANSWERED', 192, team.acc1);
+    await ins('k4', 'c5', 'IN', '901234567', '2026-12-16T10:00:00Z', 'ANSWERED', 5, team.acc1);
+    await ins('k5', 'u9', 'INTERNAL', '901234567', '2026-12-16T11:00:00Z', 'ANSWERED', 5, team.acc1);
+    await live({ event: 'RING', callId: 'c5', number: '+998901234567', exts: ['102'] }).expect(200);
+    const want = { at: '2026-12-15T10:00:00.000Z', direction: 'OUT', disposition: 'ANSWERED', billsec: 192, userName: 'Aziza' };
+    expect(to(team.acc2, 'call-ring')[0].data.lastCall).toEqual(want);
+    expect(to(team.leader, 'call-ring')[0].data.lastCall).toEqual(want);
+    // Noma'lum raqam: faqat rahbarga
+    await ins('k6', 'u6', 'IN', '935550000', '2026-12-14T10:00:00Z', 'ANSWERED', 30, team.acc1);
+    await live({ event: 'RING', callId: 'c6', number: '998935550000', exts: ['102'] }).expect(200);
+    const last = (id: number) => sent.find((x) => x.userId === id && x.data.callId === 'c6')!.data.lastCall;
+    expect(last(team.leader)).toMatchObject({ billsec: 30 });
+    expect(last(team.acc2)).toBeNull();
+    await pool.query(`DELETE FROM call_log`);
+  });
+
   it("noma'lum raqam — faqat raqam; ichki qo'ng'iroq e'tiborsiz", async () => {
     await live({ event: 'RING', callId: 'c3', number: '998935550000', exts: ['101'] }).expect(200);
     expect(to(team.acc1, 'call-ring')[0].data).toMatchObject({ number: '998935550000', client: null, lead: null });
     const r = await live({ event: 'RING', callId: 'c4', number: '102', exts: ['101'] }).expect(200);
     expect(r.body).toEqual({ ignored: true });
     expect(sent.filter((s) => s.data.callId === 'c4')).toHaveLength(0);
+  });
+});
+
+describe("contactForNumber: qo'ng'iroq qilgan raqamning mas'ul shaxsi", () => {
+  const contacts = 'Karimov Anvar, Saidova Dilnoza';
+  const phones = '+998 90 123-45-67, +998 93 555-66-77';
+  it("tartib bo'yicha juftlanadi", () => {
+    expect(contactForNumber(contacts, phones, '901234567')).toBe('Karimov Anvar');
+    expect(contactForNumber(contacts, phones, '935556677')).toBe('Saidova Dilnoza');
+  });
+  it("mas'ul shaxs bitta bo'lsa — hamma raqam uniki", () => {
+    expect(contactForNumber('Karimov Anvar', phones, '935556677')).toBe('Karimov Anvar');
+  });
+  it("jufti yo'q yoki mas'ul shaxs kiritilmagan — null", () => {
+    expect(contactForNumber('Karimov Anvar, Saidova Dilnoza', '901234567, 935556677, 977778899', '977778899')).toBeNull();
+    expect(contactForNumber(null, phones, '901234567')).toBeNull();
+    expect(contactForNumber('  ', phones, '901234567')).toBeNull();
   });
 });

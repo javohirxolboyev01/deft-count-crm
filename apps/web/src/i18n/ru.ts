@@ -7,7 +7,7 @@ const ru: Dict = {
   weekdaysShort: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
   common: {
     clear: 'Очистить', pickDate: 'Выберите дату', pickMonth: 'Выберите месяц', pickTime: 'Выберите время', hour: 'Час', minute: 'Минута',
-    add: 'Добавить', all: 'Все', back: 'Назад', cancel: 'Отмена', change: 'Изменить', close: 'Закрыть',
+    add: 'Добавить', all: 'Все', showMore: 'Ещё {{count}}', showLess: 'Свернуть', back: 'Назад', cancel: 'Отмена', change: 'Изменить', close: 'Закрыть',
     confirm: 'Подтвердить', create: 'Создать', delete: 'Удалить', deleteTitle: 'Удалить?', deleteText: 'Это действие нельзя отменить.', edit: 'Изменить', empty: 'Нет данных',
     filter: 'Фильтр', inactive: 'Неактивен', loading: 'Загрузка…', name: 'Название (uz)', nameRu: 'Название (ru)', next: 'Далее',
     no: 'Нет', open: 'Открыть', prev: 'Назад', reset: 'Сбросить', retry: 'Повторить', save: 'Сохранить',
@@ -170,7 +170,7 @@ const ru: Dict = {
   clients: {
     title: 'Клиенты', new: 'Новый клиент', card: 'Карточка клиента', stir: 'ИНН (STIR)', name: 'Название организации', contact: 'Контактное лицо (ФИО)',
     phone: 'Телефон', phoneHint: 'Только для связи: клиенту автоматические сообщения не отправляются. Звонки с любого из номеров привязываются к этому клиенту', addPhone: 'Добавить номер', removePhone: 'Удалить номер', addContact: 'Добавить контактное лицо', removeContact: 'Удалить контактное лицо', taxType: 'Налоговый режим',
-    taxLeaderOnly: 'Налоговый режим меняет только руководитель', effectiveFrom: 'Режим действует с', effectiveFromHint: 'Пусто: с текущего месяца',
+    effectiveFrom: 'Режим действует с', effectiveFromHint: 'Пусто: с текущего месяца',
     accountant: 'Ответственный бухгалтер', status: 'Статус', note: 'Примечание', noAccountant: 'Не назначен',
     allStatuses: 'Все статусы', allTaxTypes: 'Все режимы', taxNone: 'Не определён', taxNoneHint: 'Налоговый режим не определён — задачи не создаются. Выберите: ячейки из файла применятся автоматически',
     taxFromFile: 'В файле: «{{raw}}»', stirMissing: 'ИНН нет или неверный — введите правильный', chooseTax: 'Выберите', allAccountants: 'Все бухгалтеры',
@@ -439,7 +439,7 @@ const ru: Dict = {
     live: {
       incoming: 'Входящий звонок', unknown: 'Неизвестный номер', accountant: 'Бухгалтер: {{name}}', lead: 'Новый клиент: {{status}}',
       open: 'Открыть карточку', answeredBy: 'Ответил(а): {{name}}', ringing: 'Звонит…', talking: 'Вы разговариваете',
-      ended: 'Звонок завершён', noAccountant: 'Бухгалтер не закреплён',
+      ended: 'Звонок завершён', noAccountant: 'Бухгалтер не закреплён', contact: 'Контактное лицо: {{name}}',
     },
     viz: {
       talkShort: 'Разговоры',

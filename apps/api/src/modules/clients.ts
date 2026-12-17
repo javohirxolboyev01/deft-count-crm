@@ -98,9 +98,10 @@ export const clientInput = z.object({
   stir: stirSchema,
   name: z.string().trim().min(1).max(300),
   // Bir nechta mas'ul shaxs vergul bilan, telefonlar tartibida (kartada 5 tagacha)
-  contactPerson: z.string().trim().max(1000).nullable().optional(),
+  // Mas'ul shaxs va telefonlar soni cheklanmaydi (rahbar qarori 2026-12-17); uzunlik — faqat suiiste'moldan himoya
+  contactPerson: z.string().trim().max(10000).nullable().optional(),
   // Bir nechta raqam vergul bilan (kartada 5 tagacha): "+998 90 123 45 67, +998 93 ..."
-  phone: z.string().trim().max(200).nullable().optional(),
+  phone: z.string().trim().max(10000).nullable().optional(),
   // Faqat ikki qiymat (CLAUDE.md "Asosiy qoida")
   taxType: z.enum(['AOS', 'QQS', 'YATT']),
   taxTypeEffectiveFrom: isoDate.nullable().optional(),
@@ -339,9 +340,12 @@ clientsRouter.patch('/:id', async (req, res) => {
     // Rahbar kartani to'liq saqladi: "tekshiring" yozuvlari ko'rib chiqilgan (V28)
     reviewed: z.boolean().optional(),
   }), req.body);
-  // TODO(tasdiqlash): buxgalter aloqa ma'lumotlari, izoh, bank-kalit va my.mehnat.uz ma'lumotlarini o'zgartira oladi;
-  // oylik to'lov, soliq turi, holat, buxgalter — faqat rahbar
-  const ACCOUNTANT_FIELDS = ['contactPerson', 'phone', 'note', 'bankKey', 'employeeCount', 'mehnatCheckedAt', 'mehnatLogin', 'mehnatPassword'];
+  // Buxgalter o'z mijozi kartasida hamma maydonni o'zgartiradi, faqat javobgar buxgalter, holat va oylik to'lov — rahbar
+  // (rahbar qarori 2026-12-17). Bo'limlar (inWorks) va "ko'rib chiqildi" (reviewed) ham faqat rahbar
+  const ACCOUNTANT_FIELDS = [
+    'stir', 'name', 'taxType', 'taxTypeEffectiveFrom',
+    'contactPerson', 'phone', 'note', 'bankKey', 'employeeCount', 'mehnatCheckedAt', 'mehnatLogin', 'mehnatPassword',
+  ];
   if (!isLeader(u) && Object.keys(body).some((k) => k !== 'reviewed' && !ACCOUNTANT_FIELDS.includes(k))) throw forbidden();
   // Parol diff'ga kirmaydi (oldingi qiymat ochilmaydi): berilgan bo'lsa har doim yoziladi
   const pwChanged = body.mehnatPassword !== undefined;

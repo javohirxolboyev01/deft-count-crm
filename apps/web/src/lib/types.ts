@@ -755,8 +755,11 @@ export type CallLiveEvent =
       type: 'call-ring';
       callId: string;
       number: string;
-      client: { id: number; name: string; accountantName: string | null; canOpen: boolean } | null;
+      /** contactPerson — qo'ng'iroq qilgan raqamning mas'ul shaxsi (topilmasa null) */
+      client: { id: number; name: string; contactPerson: string | null; accountantName: string | null; canOpen: boolean } | null;
       lead: { id: number; name: string; status: string } | null;
+      /** Oldingi qo'ng'iroq (shu mijozning istalgan raqami yoki shu raqam) */
+      lastCall: { at: string; direction: 'IN' | 'OUT'; disposition: string; billsec: number; userName: string | null } | null;
     }
   | { type: 'call-answered'; callId: string; userId: number | null; userName: string | null }
   | { type: 'call-end'; callId: string };

@@ -117,8 +117,16 @@ describe('mijozlar', () => {
     const list = await A1.get('/api/clients');
     expect(list.body.items.map((c: any) => c.id)).toEqual([aosClient]);
     expect((await A1.get(`/api/clients/${qqsClient}`)).status).toBe(404);
-    expect((await A1.patch(`/api/clients/${aosClient}`, { taxType: 'QQS' })).status).toBe(403);
+    // O'z mijozi: hamma maydon, faqat javobgar buxgalter, holat va oylik to'lov — rahbar (2026-12-17)
+    expect((await A1.patch(`/api/clients/${aosClient}`, { accountantId: team.acc2 })).status).toBe(403);
+    expect((await A1.patch(`/api/clients/${aosClient}`, { status: 'ZERO_REPORT' })).status).toBe(403);
+    expect((await A1.patch(`/api/clients/${aosClient}`, { monthlyFee: 100 })).status).toBe(403);
+    expect((await A1.patch(`/api/clients/${aosClient}`, { inWorks: false })).status).toBe(403);
+    const own = (await A1.get(`/api/clients/${aosClient}`)).body;
+    expect((await A1.patch(`/api/clients/${aosClient}`, { stir: own.stir, name: own.name, taxType: 'AOS' })).status).toBe(200);
     expect((await A1.patch(`/api/clients/${aosClient}`, { phone: '+998901112233' })).status).toBe(200);
+    // Boshqa buxgalterning mijozi — yo'q
+    expect((await A1.patch(`/api/clients/${qqsClient}`, { phone: '+998901112233' })).status).toBe(404);
   });
 
   it('qidiruv: kirillcha so\'rov lotin nomni topadi', async () => {

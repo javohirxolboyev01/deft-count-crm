@@ -104,7 +104,12 @@ export default function ClientCard() {
       employeeCount: numOrNull(form.employeeCount),
       mehnatCheckedAt: form.mehnatCheckedAt || null,
       mehnatLogin: form.mehnatLogin || null,
+      // STIR'siz mijoz (V26): bo'sh qoldirilsa yuborilmaydi
+      ...(form.stir && { stir: form.stir }),
+      name: form.name,
+      ...(form.taxType && { taxType: form.taxType }),
     };
+    if (form.taxTypeEffectiveFrom && form.taxTypeEffectiveFrom !== q.data?.taxTypeEffectiveFrom) body.taxTypeEffectiveFrom = form.taxTypeEffectiveFrom;
     // Parol faqat yozilganda yuboriladi (bo'sh satr = o'chirish)
     if (form.mehnatPassword) body.mehnatPassword = form.mehnatPassword;
     else if (form.clearPassword) body.mehnatPassword = '';
@@ -112,15 +117,10 @@ export default function ClientCard() {
       Object.assign(body, {
         // Karta to'liq saqlandi: "tekshiring" kamchiliklari ham yopiladi (V28)
         reviewed: true,
-        // STIR'siz mijoz (V26): bo'sh qoldirilsa yuborilmaydi
-        ...(form.stir && { stir: form.stir }),
-        name: form.name,
-        ...(form.taxType && { taxType: form.taxType }),
         accountantId: form.accountantId ? Number(form.accountantId) : null,
         status: form.status,
         monthlyFee: numOrNull(form.monthlyFee),
       });
-      if (form.taxTypeEffectiveFrom && form.taxTypeEffectiveFrom !== q.data?.taxTypeEffectiveFrom) body.taxTypeEffectiveFrom = form.taxTypeEffectiveFrom;
     }
     return body;
   };
@@ -143,7 +143,8 @@ export default function ClientCard() {
     else save.mutate();
   };
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
-  const ro = !isLeader; // buxgalter: aloqa, izoh, bank-kalit va my.mehnat.uz
+  // Buxgalter: hammasi, faqat javobgar buxgalter, holat va oylik to'lov — rahbar (2026-12-17)
+  const ro = !isLeader;
 
   const content = (
     <div className="grid gap-4 xl:grid-cols-3">
@@ -155,20 +156,20 @@ export default function ClientCard() {
             htmlFor="stir"
             hint={!q.data?.stir ? `${q.data?.stirRaw ? t('clients.taxFromFile', { raw: q.data.stirRaw }) + '. ' : ''}${t('clients.stirMissing')}` : undefined}
           >
-            <Input id="stir" required={!!q.data?.stir} inputMode="numeric" value={form.stir} disabled={ro} onChange={(e) => set({ stir: e.target.value })} />
+            <Input id="stir" required={!!q.data?.stir} inputMode="numeric" value={form.stir} onChange={(e) => set({ stir: e.target.value })} />
           </Field>
-          <Field label={t('clients.name')} htmlFor="name"><Input id="name" required value={form.name} disabled={ro} onChange={(e) => set({ name: e.target.value })} /></Field>
+          <Field label={t('clients.name')} htmlFor="name"><Input id="name" required value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
           <Field label={t('clients.contact')} htmlFor="contact"><NameListInput id="contact" value={form.contactPerson} onChange={(v) => set({ contactPerson: v })} addLabel={t('clients.addContact')} removeLabel={t('clients.removeContact')} /></Field>
           <Field label={t('clients.phone')} htmlFor="phone" hint={t('clients.phoneHint')}><PhoneListInput id="phone" value={form.phone} onChange={(v) => set({ phone: v })} addLabel={t('clients.addPhone')} removeLabel={t('clients.removePhone')} /></Field>
           <Field
             label={t('clients.taxType')}
             htmlFor="tax"
-            hint={!q.data?.taxType ? `${q.data?.taxTypeRaw ? t('clients.taxFromFile', { raw: q.data.taxTypeRaw }) + '. ' : ''}${t('clients.taxNoneHint')}` : ro ? t('clients.taxLeaderOnly') : undefined}
+            hint={!q.data?.taxType ? `${q.data?.taxTypeRaw ? t('clients.taxFromFile', { raw: q.data.taxTypeRaw }) + '. ' : ''}${t('clients.taxNoneHint')}` : undefined}
           >
-            <Select id="tax" value={form.taxType} disabled={ro} placeholder={t('clients.chooseTax')} onChange={(v) => set({ taxType: v as TaxType })} options={TAX_TYPE_OPTIONS} />
+            <Select id="tax" value={form.taxType} placeholder={t('clients.chooseTax')} onChange={(v) => set({ taxType: v as TaxType })} options={TAX_TYPE_OPTIONS} />
           </Field>
           <Field label={t('clients.effectiveFrom')} htmlFor="eff" hint={t('clients.effectiveFromHint')}>
-            <DatePicker id="eff" value={form.taxTypeEffectiveFrom} disabled={ro} onChange={(v) => set({ taxTypeEffectiveFrom: v })} />
+            <DatePicker id="eff" value={form.taxTypeEffectiveFrom} onChange={(v) => set({ taxTypeEffectiveFrom: v })} />
           </Field>
           <Field label={t('clients.accountant')} htmlFor="acc">
             <Select

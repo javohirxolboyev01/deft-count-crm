@@ -279,8 +279,10 @@ const liveBody = z.object({
 });
 
 interface LiveMatch {
-  client: { id: number; name: string; accountantId: number | null; accountantName: string | null } | null;
+  client: { id: number; name: string; contactPerson: string | null; accountantId: number | null; accountantName: string | null } | null;
   lead: { id: number; name: string; status: string } | null;
+  /** Shu mijoz (barcha raqamlari) yoki raqam bilan oldingi qo'ng'iroq — jurnaldan (CDR) */
+  lastCall: { at: string; direction: 'IN' | 'OUT'; disposition: string; billsec: number; userName: string | null } | null;
 }
 interface LiveCall {
   at: number;
@@ -298,6 +300,22 @@ type LiveUser = Pick<AuthUser, 'id' | 'role'>;
  * qo'ng'iroq qilayotganini bilsin, mijoz unga biriktirilmagan bo'lsa ham). Kartani ochish — faqat kartani ko'ra
  * oladiganga (rahbar, mijozning buxgalteri). Lead — jurnaldagi present() bilan bir xil (CLAUDE.md 4)
  */
+/**
+ * Qo'ng'iroq qilgan raqamning mas'ul shaxsi. Kartada mas'ul shaxslar va telefonlar alohida ro'yxat (CLAUDE.md 6.1),
+ * shuning uchun tartib bo'yicha juftlanadi: n-telefon — n-mas'ul shaxs. Mas'ul shaxs bitta bo'lsa, hamma raqam uniki.
+ * Juftini topib bo'lmasa — null (boshqa odamning ismi chiqmasin).
+ * TODO(tasdiqlash): telefon va mas'ul shaxs kartada bir xil tartibda kiritiladi deb olingan.
+ */
+export function contactForNumber(contactPerson: string | null, phone: string | null, key: string): string | null {
+  const names = (contactPerson ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!names.length) return null;
+  if (names.length === 1) return names[0];
+  // fn_phone_keys bilan bir xil bo'lish: [,;/\n], kamida 9 raqam
+  const phones = (phone ?? '').split(/[,;/\n]/).map((p) => digits(p)).filter((d) => d.length >= 9);
+  const i = phones.findIndex((d) => d.slice(-9) === key);
+  return i >= 0 && i < names.length ? names[i] : null;
+}
+
 function liveView(u: LiveUser, callId: string, c: LiveCall) {
   const { client, lead } = c.match;
   const canOpen = !!client && (u.role === 'LEADER' || client.accountantId === u.id);
@@ -305,8 +323,13 @@ function liveView(u: LiveUser, callId: string, c: LiveCall) {
   return {
     callId,
     number: c.number,
-    client: client ? { id: client.id, name: client.name, accountantName: client.accountantName, canOpen } : null,
+    client: client
+      ? { id: client.id, name: client.name, contactPerson: client.contactPerson, accountantName: client.accountantName, canOpen }
+      : null,
     lead: seeLead ? { id: lead.id, name: lead.name, status: lead.status } : null,
+    // TODO(tasdiqlash): oxirgi qo'ng'iroq kartani ko'rgan hamma xodimga (mijoz nomi kabi) — telefonni ko'targan bilsin.
+    // Noma'lum raqam yoki operatorga ko'rinmaydigan lead'da faqat rahbarga
+    lastCall: client || seeLead || u.role === 'LEADER' ? c.match.lastCall : null,
   };
 }
 
@@ -327,14 +350,22 @@ export async function liveCallEvent(body: z.infer<typeof liveBody>) {
     const key = digits(body.number).slice(-9);
     if (!isExternal(body.number ?? '')) return { ignored: true };
     if (!call) {
-      const client = await one<{ id: number; name: string; accountantId: number | null; accountantName: string | null }>(
+      const found = await one<Omit<NonNullable<LiveMatch['client']>, 'contactPerson'> & { contacts: string | null; phone: string | null }>(
         pool,
-        `SELECT c.id, c.name, c.accountant_id AS "accountantId", a.full_name AS "accountantName"
+        `SELECT c.id, c.name, c.contact_person AS contacts, c.phone,
+                c.accountant_id AS "accountantId", a.full_name AS "accountantName"
          FROM client c LEFT JOIN app_user a ON a.id = c.accountant_id
          WHERE c.deleted_at IS NULL AND fn_phone_keys(c.phone) @> ARRAY[$1]
          ORDER BY c.in_reports DESC, c.id LIMIT 1`,
         [key],
       );
+      const client = found && {
+        id: found.id,
+        name: found.name,
+        contactPerson: contactForNumber(found.contacts, found.phone, key),
+        accountantId: found.accountantId,
+        accountantName: found.accountantName,
+      };
       const lead = client
         ? null
         : await one<{ id: number; name: string; status: string }>(
@@ -342,8 +373,25 @@ export async function liveCallEvent(body: z.infer<typeof liveBody>) {
             `SELECT id, name, status FROM lead WHERE fn_phone_keys(phone) @> ARRAY[$1] ORDER BY id DESC LIMIT 1`,
             [key],
           );
+      // Joriy qo'ng'iroq CDR'ga tugagach yoziladi; baribir o'zi chiqmasin (callId = linkedid = kiruvchi kanal uniqueid).
+      // Ring group'da bitta qo'ng'iroq bir nechta qator — javob berilgani ustun
+      const lastCall = await one<NonNullable<LiveMatch['lastCall']>>(
+        pool,
+        `SELECT cl.started_at AS at, cl.direction, cl.disposition, cl.billsec, u.full_name AS "userName"
+         FROM call_log cl LEFT JOIN app_user u ON u.id = cl.user_id
+         WHERE cl.direction IN ('IN', 'OUT') AND cl.uniqueid IS DISTINCT FROM $3
+           AND cl.external_number = ANY(CASE WHEN $1::bigint IS NULL THEN ARRAY[$2::text]
+                                             ELSE (SELECT fn_phone_keys(phone) || $2::text FROM client WHERE id = $1) END)
+         ORDER BY cl.started_at DESC, (cl.disposition = 'ANSWERED') DESC, cl.billsec DESC LIMIT 1`,
+        [client?.id ?? null, key, body.callId],
+      );
       const leaders = await q<LiveUser>(pool, `SELECT id, role FROM app_user WHERE role = 'LEADER' AND active AND deleted_at IS NULL`);
-      call = { at: now, number: body.number!.trim(), match: { client: client ?? null, lead: lead ?? null }, recipients: new Set() };
+      call = {
+        at: now,
+        number: body.number!.trim(),
+        match: { client: client ?? null, lead: lead ?? null, lastCall: lastCall ? { ...lastCall, at: new Date(lastCall.at).toISOString() } : null },
+        recipients: new Set(),
+      };
       liveCalls.set(body.callId, call);
       users.push(...(leaders as (LiveUser & { name: string })[]));
     }

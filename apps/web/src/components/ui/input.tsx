@@ -1,5 +1,6 @@
-import { Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 
 // WinPro input uslubi (my-winpro-admin/src/components/ui/input.tsx): teal chegara, fokusda 3px teal halqa
@@ -131,16 +132,17 @@ function UzPhoneInput({
   );
 }
 
-/** Mijoz kartasida nechta raqam qo'shish mumkin */
-export const MAX_PHONES = 5;
 const splitList = (v: string) => {
   const parts = v.split(',').map((s) => s.trim()).filter(Boolean);
   return parts.length ? parts : [''];
 };
 const joinList = (rows: string[]) => rows.map((s) => s.trim()).filter(Boolean).join(', ');
+/** Shundan ko'p qator bo'lsa ro'yxatni yig'ish mumkin; yig'ilganda birinchi COLLAPSED_ROWS tasi ko'rinadi */
+const COLLAPSE_AFTER = 3;
+const COLLAPSED_ROWS = 2;
 
 /**
- * Bir nechta qiymat, har biri alohida maydonda (+ bilan qo'shiladi, max tagacha).
+ * Bir nechta qiymat, har biri alohida maydonda (+ bilan qo'shiladi, soni cheklanmaydi — rahbar qarori 2026-12-17).
  * Qiymat bitta satr "a, b, c" bo'lib saqlanadi — bazada yangi jadval/ustun kerak emas.
  */
 function ListInput({
@@ -148,7 +150,6 @@ function ListInput({
   value,
   onChange,
   disabled,
-  max = MAX_PHONES,
   addLabel,
   removeLabel,
   renderItem,
@@ -157,12 +158,16 @@ function ListInput({
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
-  max?: number;
   addLabel: string;
   removeLabel: string;
   renderItem: (p: { id?: string; 'aria-label'?: string; value: string; disabled?: boolean; onChange: (v: string) => void }) => React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const [rows, setRows] = useState(() => splitList(value));
+  // Odatda hammasi ochiq; ko'p bo'lsa foydalanuvchi yig'ib qo'yadi (rahbar talabi 2026-12-17)
+  const [collapsed, setCollapsed] = useState(false);
+  const canCollapse = rows.length > COLLAPSE_AFTER;
+  const shown = canCollapse && collapsed ? rows.slice(0, COLLAPSED_ROWS) : rows;
   // Tashqaridan kelgan o'zgarish (karta yuklandi/qayta o'qildi) — o'zimiz yuborgan qiymatdan farq qilsa qatorlar yangilanadi
   const emitted = useRef(value);
   useEffect(() => {
@@ -178,7 +183,7 @@ function ListInput({
   };
   return (
     <div className="space-y-2">
-      {rows.map((r, i) => (
+      {shown.map((r, i) => (
         <div key={i} className="flex items-center gap-2">
           {renderItem({
             id: i === 0 ? id : undefined,
@@ -200,16 +205,35 @@ function ListInput({
           )}
         </div>
       ))}
-      {!disabled && rows.length < max && (
-        <button
-          type="button"
-          className="ml-1.5 inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-brand-400 dark:hover:text-brand-300"
-          disabled={!rows[rows.length - 1].trim()}
-          onClick={() => setRows([...rows, ''])}
-        >
-          <Plus className="h-4 w-4" />
-          {addLabel}
-        </button>
+      {(canCollapse || !disabled) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {canCollapse && (
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              className="ml-1.5 inline-flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-ink"
+              onClick={() => setCollapsed(!collapsed)}
+            >
+              {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+              {collapsed ? t('common.showMore', { count: rows.length - COLLAPSED_ROWS }) : t('common.showLess')}
+            </button>
+          )}
+          {!disabled && (
+            <button
+              type="button"
+              className="ml-1.5 inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-50 dark:text-brand-400 dark:hover:text-brand-300"
+              disabled={!rows[rows.length - 1].trim()}
+              onClick={() => {
+                // Yangi qator yashirin qolmasin
+                setCollapsed(false);
+                setRows([...rows, '']);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              {addLabel}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

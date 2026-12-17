@@ -4,7 +4,7 @@ const uz = {
   weekdaysShort: ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'],
   common: {
     clear: 'Tozalash', pickDate: 'Sanani tanlang', pickMonth: 'Oyni tanlang', pickTime: 'Vaqtni tanlang', hour: 'Soat', minute: 'Daqiqa',
-    add: "Qo'shish", all: 'Hammasi', back: 'Orqaga', cancel: 'Bekor qilish', change: "O'zgartirish", close: 'Yopish',
+    add: "Qo'shish", all: 'Hammasi', showMore: 'Yana {{count}} ta', showLess: "Yig'ish", back: 'Orqaga', cancel: 'Bekor qilish', change: "O'zgartirish", close: 'Yopish',
     confirm: 'Tasdiqlash', create: 'Yaratish', delete: "O'chirish", deleteTitle: "O'chirilsinmi?", deleteText: "Bu amalni qaytarib bo'lmaydi.", edit: 'Tahrirlash', empty: "Ma'lumot yo'q",
     filter: 'Filtr', inactive: 'Nofaol', loading: 'Yuklanmoqda…', name: 'Nomi (uz)', nameRu: 'Nomi (ru)', next: 'Keyingi',
     no: "Yo'q", open: 'Ochish', prev: 'Oldingi', reset: 'Qaytarish', retry: 'Qayta urinish', save: 'Saqlash',
@@ -167,7 +167,7 @@ const uz = {
   clients: {
     title: 'Mijozlar', new: 'Yangi mijoz', card: 'Mijoz kartasi', stir: 'STIR', name: 'Korxona nomi', contact: "Mas'ul shaxs (FISh)",
     phone: 'Telefon', phoneHint: "Faqat aloqa uchun: mijozga avtomatik xabar yuborilmaydi. Qo'ng'iroqlar barcha raqamlar bo'yicha shu mijozga bog'lanadi", addPhone: "Raqam qo'shish", removePhone: "Raqamni o'chirish", addContact: "Mas'ul shaxs qo'shish", removeContact: "Mas'ul shaxsni o'chirish", taxType: 'Soliq turi',
-    taxLeaderOnly: "Soliq turini faqat rahbar o'zgartiradi", effectiveFrom: 'Soliq turi qachondan', effectiveFromHint: "Bo'sh bo'lsa: joriy oydan",
+    effectiveFrom: 'Soliq turi qachondan', effectiveFromHint: "Bo'sh bo'lsa: joriy oydan",
     accountant: 'Javobgar buxgalter', status: 'Holati', note: 'Izoh', noAccountant: 'Biriktirilmagan',
     allStatuses: 'Barcha holatlar', allTaxTypes: 'Barcha soliq turlari', taxNone: 'Aniqlanmagan', taxNoneHint: 'Soliq turi aniqlanmagan — vazifalar chiqmaydi. Tanlang: fayldagi kataklar o\'zi qo\'llanadi',
     taxFromFile: 'Faylda: «{{raw}}»', stirMissing: "STIR yo'q yoki noto'g'ri — to'g'risini kiriting", chooseTax: 'Tanlang', allAccountants: 'Barcha buxgalterlar',
@@ -436,7 +436,7 @@ const uz = {
     live: {
       incoming: "Kiruvchi qo'ng'iroq", unknown: "Noma'lum raqam", accountant: 'Buxgalter: {{name}}', lead: 'Yangi mijoz: {{status}}',
       open: 'Kartani ochish', answeredBy: "Ko'tardi: {{name}}", ringing: 'Jiringlamoqda…', talking: 'Siz gaplashyapsiz',
-      ended: "Qo'ng'iroq tugadi", noAccountant: 'Buxgalter biriktirilmagan',
+      ended: "Qo'ng'iroq tugadi", noAccountant: 'Buxgalter biriktirilmagan', contact: "Mas'ul shaxs: {{name}}",
     },
     viz: {
       talkShort: 'Gaplashish',

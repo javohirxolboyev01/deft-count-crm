@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import { showDesktopNotification } from '@/lib/desktopNotify';
+import { fmtDateTime } from '@/lib/time';
 import type { CallLiveEvent } from '@/lib/types';
+import { dispositionText, fmtCallDuration } from './CallLog';
 import { Button } from './ui/button';
 
 /**
@@ -167,8 +169,14 @@ export function IncomingCallCards({
             </div>
             <div className="flex flex-col items-center px-6 pb-6 pt-5 text-center">
               <div className={cn('break-words text-xl font-semibold text-foreground', !ring.client && !ring.lead && 'text-gray-500')}>{name}</div>
+              {ring.client?.contactPerson && (
+                <div className="mt-1 text-base font-medium text-gray-700">
+                  {t('calls.live.contact', { name: ring.client.contactPerson })}
+                </div>
+              )}
               <div className="mt-1 text-lg tabular-nums text-gray-700">{formatCallNumber(ring.number)}</div>
               {sub && <div className="mt-1 text-sm text-gray-500">{sub}</div>}
+              {ring.lastCall && <LastCall call={ring.lastCall} />}
               <div
                 className={cn(
                   'mt-4 rounded-full px-3 py-1 text-xs font-medium',
@@ -193,5 +201,22 @@ export function IncomingCallCards({
       })}
     </div>,
     document.body,
+  );
+}
+
+/** Oldingi qo'ng'iroq: qachon, yo'nalish, kim gaplashgan, qancha (javobsiz — qizil) */
+function LastCall({ call }: { call: NonNullable<Ring['lastCall']> }) {
+  const { t } = useTranslation();
+  const missed = call.disposition !== 'ANSWERED';
+  const parts = [t(`calls.dir.${call.direction}`), call.userName, missed ? null : fmtCallDuration(call.billsec)].filter(Boolean);
+  return (
+    <div className="mt-3 w-full rounded-lg bg-gray-50 px-3 py-2 text-sm">
+      <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{t('calls.lastCall')}</div>
+      <div className="mt-0.5 text-gray-700">
+        <span className="tabular-nums">{fmtDateTime(call.at)}</span>
+        {parts.length > 0 && ` · ${parts.join(' · ')}`}
+        {missed && <span className="text-overdue"> · {dispositionText(call.disposition, t)}</span>}
+      </div>
+    </div>
   );
 }
