@@ -234,6 +234,7 @@ const uz = {
     rawUnknown: 'Fayldagi qiymat tanilmadi: «{{raw}}». Bosib 1 / 0 / X tanlang',
   },
   settings: {
+    appearance: "Ko'rinish", snow: 'Qor effekti', snowHint: "Fonda yengil qor va sidebarda qorbobo (faqat shu brauzerda)", snowOverCards: 'Kartalar ustida ham', snowOverCardsHint: "O'chirilsa qor faqat fonda yog'adi, kartalar ostida qoladi", snowman: 'Qorbobo', snowmanBubble1: 'Tuq-tuq!', snowmanBubble2: 'Deft Count qorbobosi', snowmanBubble3: 'ustidagi qorni', snowmanBubble4: 'qoqib tashlaymizmi?',
     title: 'Sozlamalar', reportTypes: 'Hisobot turlari', routineWorks: 'Oylik doimiy ishlar', templates: 'Yangi vazifa uchun shablonlar',
     general: 'Umumiy', tab: { reports: 'Hisobotlar', routines: 'Oylik ishlar', templates: 'Shablonlar', general: 'Umumiy' },
     field: {

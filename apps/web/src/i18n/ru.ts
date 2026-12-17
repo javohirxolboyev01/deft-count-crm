@@ -237,6 +237,7 @@ const ru: Dict = {
     rawUnknown: 'Значение из файла не распознано: «{{raw}}». Нажмите и выберите 1 / 0 / X',
   },
   settings: {
+    appearance: 'Внешний вид', snow: 'Эффект снега', snowHint: 'Лёгкий снегопад на фоне и снеговик в меню (только в этом браузере)', snowOverCards: 'Поверх карточек', snowOverCardsHint: 'Если выключено, снег идёт только на фоне, под карточками', snowman: 'Снеговик', snowmanBubble1: 'Тук-тук!', snowmanBubble2: 'Стряхнём снег', snowmanBubble3: 'со снеговика', snowmanBubble4: 'Deft Count?',
     title: 'Настройки', reportTypes: 'Типы отчётов', routineWorks: 'Ежемесячные работы', templates: 'Шаблоны для новой задачи',
     general: 'Общие', tab: { reports: 'Отчёты', routines: 'Ежемесячные работы', templates: 'Шаблоны', general: 'Общие' },
     field: {

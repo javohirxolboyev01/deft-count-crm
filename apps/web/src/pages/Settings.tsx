@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch';
 import { ApiError, api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/errors';
+import { useSnow } from '@/lib/snow';
 import { fmtDate } from '@/lib/time';
 import type { ReportType, RoutineWork, UrgentTemplate } from '@/lib/types';
 
@@ -558,6 +559,33 @@ function OverdueReminderCard() {
   );
 }
 
+/** Shaxsiy ko'rinish — faqat shu brauzerda saqlanadi (serverga yozilmaydi) */
+function AppearanceCard() {
+  const { t } = useTranslation();
+  const snow = useSnow();
+  return (
+    <Card>
+      <CardHeader title={t('settings.appearance')} />
+      <div className="flex items-center justify-between gap-4 p-4">
+        <div>
+          <div className="text-sm font-medium text-gray-900">{t('settings.snow')}</div>
+          <div className="text-xs text-gray-500">{t('settings.snowHint')}</div>
+        </div>
+        <Switch checked={snow.enabled} onChange={snow.setEnabled} label={t('settings.snow')} />
+      </div>
+      {snow.enabled && (
+        <div className="flex items-center justify-between gap-4 border-t border-gray-100 p-4">
+          <div>
+            <div className="text-sm font-medium text-gray-900">{t('settings.snowOverCards')}</div>
+            <div className="text-xs text-gray-500">{t('settings.snowOverCardsHint')}</div>
+          </div>
+          <Switch checked={snow.overCards} onChange={snow.setOverCards} label={t('settings.snowOverCards')} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function GeneralTab() {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -598,6 +626,7 @@ function GeneralTab() {
           </Button>
         </div>
       </Card>
+      <AppearanceCard />
       <OverdueReminderCard />
       <Card>
         <CardHeader title={t('settings.generator')} actions={<Button size="sm" variant="outline" onClick={() => genDry.mutate()}>{t('settings.generatorDryRun')}</Button>} />

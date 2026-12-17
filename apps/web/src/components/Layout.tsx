@@ -34,6 +34,9 @@ import { useTheme } from '@/lib/theme';
 import { tgKeys } from '@/lib/tgCache';
 import type { AppNotification, Lang, TgStatus } from '@/lib/types';
 import { ChatWidget } from './ChatWidget';
+import { SnowEffect } from './SnowEffect';
+import { SidebarSnowman } from './SidebarSnowman';
+import { useSnow } from '@/lib/snow';
 import { DesktopNotifPrompt } from './DesktopNotifPrompt';
 import { IncomingCallCards, useIncomingCalls } from './IncomingCall';
 import { Logo } from './Logo';
@@ -92,6 +95,7 @@ export function Layout() {
   const [chatPulse, setChatPulse] = useState(0);
   // Mobil menyu ochiq bo'lsa yozuvlar har doim ko'rinadi (WinPro sidebar mantiqi)
   const wide = expanded || mobileOpen;
+  const { enabled: snowOn } = useSnow();
 
   // Mobil menyu ochiq: orqadagi sahifa scroll bo'lmasin (iOS'da tepada kontent ko'rinib qolmasin)
   useEffect(() => {
@@ -276,6 +280,8 @@ export function Layout() {
           </nav>
 
           <div className="space-y-1">
+            {/* Qorbobo qor effekti bilan birga (Sozlamalar → Ko'rinish), faqat keng sidebarda */}
+            {wide && snowOn && <SidebarSnowman />}
             <NavLink to="/profile" onClick={() => setMobileOpen(false)} title={wide ? undefined : user?.fullName} className={({ isActive }) => itemCls(isActive)}>
               {({ isActive }) => (
                 <>
@@ -371,6 +377,7 @@ export function Layout() {
       <NotificationsDrawer open={notifOpen} onClose={() => setNotifOpen(false)} onOpenTask={setOpenTask} />
       <TaskPanel taskId={openTask} onClose={() => setOpenTask(null)} />
       <ChatWidget pulse={chatPulse} />
+      <SnowEffect />
     </div>
   );
 }
