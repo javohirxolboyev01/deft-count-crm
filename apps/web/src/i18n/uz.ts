@@ -432,6 +432,11 @@ const uz = {
     status: { title: 'Telefoniya ulanishi', off: "O'chiq: serverda PBX_INGEST_TOKEN sozlanmagan", never: "Agent hali bog'lanmagan",
       ok: "Agent ishlayapti, oxirgi aloqa: {{at}}", stale: "Agentdan {{at}} dan beri xabar yo'q", unassigned: "Xodimga biriktirilmagan ichki raqamlar",
       unassignedHint: "Xodimlar sahifasida biriktiring — eski qo'ng'iroqlar ham o'sha xodimga o'tadi", calls: "{{n}} ta qo'ng'iroq" },
+    live: {
+      incoming: "Kiruvchi qo'ng'iroq", unknown: "Noma'lum raqam", accountant: 'Buxgalter: {{name}}', lead: 'Yangi mijoz: {{status}}',
+      open: 'Kartani ochish', answeredBy: "Ko'tardi: {{name}}", ringing: 'Jiringlamoqda…', talking: 'Siz gaplashyapsiz',
+      ended: "Qo'ng'iroq tugadi", noAccountant: 'Buxgalter biriktirilmagan',
+    },
     viz: {
       talkShort: 'Gaplashish',
       hm: '{{h}} soat {{m}} daq', m: '{{m}} daq', hUnit: 'soat', mUnit: 'daq', callsUnit: "ta", dayShort: 'kun',

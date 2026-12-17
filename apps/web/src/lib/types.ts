@@ -748,3 +748,15 @@ export interface TgMessage {
   /** Albom: bir xil qiymatli ketma-ket xabarlar bitta to'r bo'lib chiziladi */
   groupedId: string | null;
 }
+
+/** Jonli kiruvchi qo'ng'iroq (AMI orqali, SSE: call-ring / call-answered / call-end) */
+export type CallLiveEvent =
+  | {
+      type: 'call-ring';
+      callId: string;
+      number: string;
+      client: { id: number; name: string; accountantName: string | null; canOpen: boolean } | null;
+      lead: { id: number; name: string; status: string } | null;
+    }
+  | { type: 'call-answered'; callId: string; userId: number | null; userName: string | null }
+  | { type: 'call-end'; callId: string };

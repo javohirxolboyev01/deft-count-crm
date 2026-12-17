@@ -15,6 +15,14 @@ Sozlamalar (muhit o'zgaruvchilari, odatda /etc/pbx-agent.env):
   REC_DIR           /var/spool/asterisk/monitor     (audio yozuvlar papkasi, ichki papkalari bilan; bo'sh = o'chiq)
   REC_STATE_FILE    /var/lib/pbx-agent/recordings.json (qaysi yozuvlar yuborilgani)
   REC_SINCE         2026-01-01   (shu sanadan eski yozuvlar yuborilmaydi; bo'sh = hammasi)
+  AMI_USER          Asterisk manager.conf foydalanuvchisi (bo'sh = jonli qo'ng'iroq xabari o'chiq)
+  AMI_SECRET        uning paroli
+  AMI_HOST          127.0.0.1   (AMI faqat shu serverning o'zida ochiq bo'lishi kerak)
+  AMI_PORT          5038
+
+Jonli kiruvchi qo'ng'iroq (AMI, ixtiyoriy): tashqi raqam xodimga jiringlaganda CRM ekranida "kim qo'ng'iroq
+qilyapti" xabari. Agent AMI'ga faqat o'qish uchun ulanadi (manager.conf: read = call, write bo'sh), Asterisk'ga
+hech qanday buyruq yubormaydi. Hodisa: DialBegin -> RING, DialEnd(ANSWER) -> ANSWER, asl kanal Hangup -> END.
 
 Yozuvni qo'ng'iroqqa bog'lash: fayl nomida UNIQUEID bo'lsa ('1762750800.123.wav') — CRM o'zi oladi. Bo'lmasa
 (masalan 'out_1006_09913115_160235.wav', 'in_906338668_uztelecom_113659.wav') agent CDR'dan qidiradi: nomdagi
@@ -26,6 +34,7 @@ Audio: serverda ffmpeg bo'lsa yozuv OGG/Opus'ga siqiladi (soatiga ~10 MB), bo'lm
 
 Tekshirish:  python3 pbx_agent.py --dry-run      (oxirgi 5 qatorni qanday tushunganini ko'rsatadi, yubormaydi)
 Tarixsiz:    python3 pbx_agent.py --from-end     (birinchi ishga tushishda eski qatorlarni o'tkazib yuboradi)
+AMI sinovi:  python3 pbx_agent.py --ami-test     (AMI'ga ulanadi va qo'ng'iroq hodisalarini ekranga chiqaradi, yubormaydi)
 """
 import calendar
 import csv
@@ -33,8 +42,10 @@ import hashlib
 import io
 import json
 import os
+import queue
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -185,6 +196,8 @@ class Agent:
         if not self.token or self.url.startswith("/api"):
             sys.exit("CRM_URL va PBX_INGEST_TOKEN sozlanmagan")
         log("ishga tushdi: %s -> %s" % (self.cdr, self.url))
+        if os.environ.get("AMI_USER", "").strip():
+            AmiWatcher(self.url[: -len("/api/calls/ingest")], self.token).start()
         if os.environ.get("REC_DIR", "/var/spool/asterisk/monitor").strip():
             Recorder(self.url[: -len("/api/calls/ingest")], self.token, self.cdr, self.override).start()
         delay = self.poll
@@ -437,6 +450,134 @@ class Recorder(threading.Thread):
             time.sleep(delay)
 
 
+class AmiWatcher(threading.Thread):
+    """Jonli kiruvchi qo'ng'iroq: Asterisk AMI hodisalari -> CRM /api/calls/live. Alohida oqim; AMI yoki CRM
+    ishlamasa ham CDR va yozuvlar yuborilishi to'xtamaydi. Xabarlar navbat bilan (o'quvchi oqim tutilib qolmasin).
+    Asterisk 12+ (DialBegin/DialEnd, Linkedid) va 11 (Dial SubEvent Begin/End) qo'llanadi."""
+
+    def __init__(self, base, token, dry=False):
+        super().__init__(daemon=True)
+        self.url = base + "/api/calls/live"
+        self.token = token
+        self.dry = dry
+        self.host = os.environ.get("AMI_HOST", "127.0.0.1")
+        self.port = int(os.environ.get("AMI_PORT", "5038"))
+        self.user = os.environ.get("AMI_USER", "").strip()
+        self.secret = os.environ.get("AMI_SECRET", "")
+        self.active = {}  # callId -> {"at", "answered"}
+        self.outbox = queue.Queue(maxsize=500)
+
+    # ---- CRM'ga yuborish ----
+    def emit(self, event, call_id, number=None, ext=None):
+        msg = {"event": event, "callId": call_id, "exts": [ext] if ext else []}
+        if number:
+            msg["number"] = number
+        if self.dry:
+            print(json.dumps(msg, ensure_ascii=False), flush=True)
+            return
+        try:
+            self.outbox.put_nowait(msg)
+        except queue.Full:
+            pass  # CRM uzoq vaqt javob bermasa: eski jonli xabarning ma'nosi yo'q
+
+    def sender(self):
+        while True:
+            msg = self.outbox.get()
+            req = urllib.request.Request(
+                self.url, data=json.dumps(msg).encode(), method="POST",
+                headers={"Content-Type": "application/json", "Authorization": "Bearer " + self.token,
+                         "User-Agent": "pbx-agent/1"},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    r.read()
+            except urllib.error.HTTPError as e:
+                log("CRM xatosi (jonli) %s: %s" % (e.code, e.read()[:200].decode("utf-8", "replace")))
+            except (urllib.error.URLError, OSError, TimeoutError) as e:
+                log("jonli xabar yuborilmadi: %s" % e)
+
+    # ---- AMI hodisalari ----
+    def handle(self, ev):
+        name = ev.get("event", "")
+        sub = ev.get("subevent", "")
+        now = time.time()
+        for cid in [c for c, v in self.active.items() if now - v["at"] > 3600]:
+            del self.active[cid]  # Hangup yo'qolgan bo'lsa ham xotira o'smasin
+        call_id = ev.get("linkedid") or ev.get("uniqueid")
+        if name == "DialBegin" or (name == "Dial" and sub == "Begin"):
+            number = (ev.get("calleridnum") or "").strip()
+            if len(digits(number)) < 7:
+                return  # ichki yoki chiquvchi qo'ng'iroq
+            dest = ev.get("destchannel") or ev.get("destination") or ""
+            m = CHANNEL_PEER.match(dest)
+            ext = m.group(1) if m else None
+            if not call_id or not ext:
+                return
+            self.active.setdefault(call_id, {"at": now, "answered": False})
+            self.emit("RING", call_id, number, ext)
+        elif name == "DialEnd" or (name == "Dial" and sub == "End"):
+            st = self.active.get(call_id)
+            if not st or st["answered"] or ev.get("dialstatus") != "ANSWER":
+                return
+            m = CHANNEL_PEER.match(ev.get("destchannel") or ev.get("destination") or "")
+            st["answered"] = True
+            self.emit("ANSWER", call_id, ext=m.group(1) if m else None)
+        elif name == "Hangup":
+            # Asl (kiruvchi) kanal uzilganda: uning Uniqueid = Linkedid. Asterisk 11'da Linkedid yo'q — Uniqueid
+            uid = ev.get("uniqueid")
+            if uid in self.active and (not ev.get("linkedid") or ev.get("linkedid") == uid):
+                del self.active[uid]
+                self.emit("END", uid)
+
+    def session(self):
+        with socket.create_connection((self.host, self.port), timeout=10) as sock:
+            sock.settimeout(None)
+            f = sock.makefile("rb")
+            banner = f.readline().decode("utf-8", "replace").strip()
+            sock.sendall(("Action: Login\r\nUsername: %s\r\nSecret: %s\r\nEvents: call\r\n\r\n"
+                          % (self.user, self.secret)).encode())
+            block = {}
+            logged = False
+            while True:
+                line = f.readline()
+                if not line:
+                    raise OSError("AMI ulanishi yopildi")
+                line = line.decode("utf-8", "replace").rstrip("\r\n")
+                if line:
+                    k, _, v = line.partition(":")
+                    block[k.strip().lower()] = v.strip()
+                    continue
+                if not block:
+                    continue
+                if not logged and "response" in block:
+                    if block["response"] != "Success":
+                        raise PermissionError("AMI login rad etildi: %s" % block.get("message", ""))
+                    logged = True
+                    log("AMI ulandi: %s (%s:%s)" % (banner, self.host, self.port))
+                elif "event" in block:
+                    self.handle(block)
+                block = {}
+
+    def run(self):
+        if not self.dry:
+            threading.Thread(target=self.sender, daemon=True).start()
+        delay = 5
+        while True:
+            try:
+                self.session()
+            except PermissionError as e:
+                log(str(e))
+                delay = 300  # parol noto'g'ri: Asterisk'ni urinishlar bilan bezovta qilmaslik
+            except (OSError, TimeoutError) as e:
+                log("AMI'ga ulanib bo'lmadi: %s" % e)
+                delay = min(delay * 2, 60)
+            else:
+                delay = 5
+            if self.dry:
+                return
+            time.sleep(delay)
+
+
 def dry_run():
     path = os.environ.get("CDR_FILE", "/var/log/asterisk/cdr-csv/Master.csv")
     cols = os.environ.get("CDR_COLUMNS", "").strip()
@@ -465,5 +606,10 @@ def dry_run():
 if __name__ == "__main__":
     if "--dry-run" in sys.argv:
         dry_run()
+    elif "--ami-test" in sys.argv:
+        if not os.environ.get("AMI_USER", "").strip():
+            sys.exit("AMI_USER va AMI_SECRET sozlanmagan")
+        print("AMI hodisalari kutilmoqda (Ctrl+C — chiqish). Tashqi raqamdan ofisga qo'ng'iroq qiling:", flush=True)
+        AmiWatcher("", "", dry=True).run()
     else:
         Agent().run()

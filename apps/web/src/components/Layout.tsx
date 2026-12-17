@@ -35,6 +35,7 @@ import { tgKeys } from '@/lib/tgCache';
 import type { AppNotification, Lang, TgStatus } from '@/lib/types';
 import { ChatWidget } from './ChatWidget';
 import { DesktopNotifPrompt } from './DesktopNotifPrompt';
+import { IncomingCallCards, useIncomingCalls } from './IncomingCall';
 import { Logo } from './Logo';
 import { NotificationsDrawer, notificationParts, notificationText } from './NotificationsDrawer';
 import { BANNER_H, ServerBillingBanner, useServerBillingBanner } from './ServerBillingBanner';
@@ -129,6 +130,7 @@ export function Layout() {
     onSuccess: () => reload(),
   });
 
+  const incoming = useIncomingCalls(user?.id);
   useServerEvents(!!user, (n: AppNotification) => {
     setRingKey((k) => k + 1);
     const text = notificationText(n, t);
@@ -177,7 +179,7 @@ export function Layout() {
     }
   }, (m) => {
     if (m.senderId !== user?.id) setChatPulse((k) => k + 1);
-  });
+  }, undefined, incoming.onCall);
 
   const isOperator = user?.role === 'OPERATOR';
   // staff — buxgalteriya bo'limlari (operatorga yo'q); operator faqat "Yangi mijozlar"ni ko'radi
@@ -364,6 +366,7 @@ export function Layout() {
         </main>
       </div>
       <UrgentDialog open={urgentOpen} onClose={() => setUrgentOpen(false)} />
+      <IncomingCallCards calls={incoming.calls} dismiss={incoming.dismiss} open={incoming.open} />
       <DesktopNotifPrompt enabled={!!user && !isOperator} />
       <NotificationsDrawer open={notifOpen} onClose={() => setNotifOpen(false)} onOpenTask={setOpenTask} />
       <TaskPanel taskId={openTask} onClose={() => setOpenTask(null)} />

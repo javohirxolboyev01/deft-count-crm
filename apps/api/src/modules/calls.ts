@@ -9,6 +9,7 @@ import { nowTz } from '../common/time';
 import { config } from '../config';
 import { type Db, one, pool, q, tx } from '../db';
 import { loadClientForUser } from './clients';
+import { emitToUser, emitToUsers } from './events';
 import { CHAT_FILE_MAX_BYTES, downloadFromTelegram, uploadToTelegram } from './telegramStorage';
 
 // IP telefoniya qo'ng'iroqlar jurnali (V46, rahbar tasdiqlagan "a" variant: jurnal + statistika, CRM'dan qo'ng'iroq yo'q).
@@ -263,6 +264,121 @@ callsRouter.post('/recordings', express.raw({ type: () => true, limit: RECORDING
     [sourcePath, uniqueid, fileName, mime, buf.length, stored.fileId, stored.fileUniqueId, stored.chatId, stored.messageId],
   );
   res.json({ id: row?.id ?? null, duplicate: !row });
+});
+
+// ---------- Jonli kiruvchi qo'ng'iroq (AMI, rahbar qarori 2026-12-14) ----------
+// Agent Asterisk AMI'dan (127.0.0.1, faqat o'qish) hodisani oladi: RING — tashqi raqam xodim(lar)ga jiringlayapti,
+// ANSWER — kim ko'tardi, END — tugadi. CRM raqam bo'yicha mijoz/leadni topib, jiringlayotgan xodim(lar)ga va barcha
+// rahbarlarga ekranda xabar chiqaradi (SSE). Hech narsa saqlanmaydi: jurnal hozirgidek CDR'dan.
+// Holat xotirada (bitta instansiya, events.ts bilan bir xil qaror); 15 daqiqadan eski qo'ng'iroqlar unutiladi.
+const liveBody = z.object({
+  event: z.enum(['RING', 'ANSWER', 'END']),
+  callId: z.string().min(1).max(64),
+  number: z.string().max(40).optional(),
+  exts: z.array(z.string().max(32)).max(50).default([]),
+});
+
+interface LiveMatch {
+  client: { id: number; name: string; accountantId: number | null; accountantName: string | null } | null;
+  lead: { id: number; name: string; status: string } | null;
+}
+interface LiveCall {
+  at: number;
+  number: string;
+  match: LiveMatch;
+  /** userId -> shu xodimga yuborilgan ko'rinish */
+  recipients: Set<number>;
+}
+const liveCalls = new Map<string, LiveCall>();
+const LIVE_TTL_MS = 15 * 60_000;
+
+type LiveUser = Pick<AuthUser, 'id' | 'role'>;
+/**
+ * Kim nimani ko'radi. Mijoz nomi va buxgalteri — hammaga (rahbar qarori 2026-12-14: telefonni ko'targan xodim kim
+ * qo'ng'iroq qilayotganini bilsin, mijoz unga biriktirilmagan bo'lsa ham). Kartani ochish — faqat kartani ko'ra
+ * oladiganga (rahbar, mijozning buxgalteri). Lead — jurnaldagi present() bilan bir xil (CLAUDE.md 4)
+ */
+function liveView(u: LiveUser, callId: string, c: LiveCall) {
+  const { client, lead } = c.match;
+  const canOpen = !!client && (u.role === 'LEADER' || client.accountantId === u.id);
+  const seeLead = lead && (u.role === 'LEADER' || (u.role === 'OPERATOR' && !['WON', 'CONVERTED'].includes(lead.status)));
+  return {
+    callId,
+    number: c.number,
+    client: client ? { id: client.id, name: client.name, accountantName: client.accountantName, canOpen } : null,
+    lead: seeLead ? { id: lead.id, name: lead.name, status: lead.status } : null,
+  };
+}
+
+export async function liveCallEvent(body: z.infer<typeof liveBody>) {
+  const now = Date.now();
+  for (const [id, c] of liveCalls) if (now - c.at > LIVE_TTL_MS) liveCalls.delete(id);
+  const users = body.exts.length
+    ? await q<LiveUser & { name: string }>(
+        pool,
+        `SELECT id, role, full_name AS name FROM app_user WHERE phone_ext = ANY($1) AND active AND deleted_at IS NULL`,
+        [body.exts],
+      )
+    : [];
+  let call = liveCalls.get(body.callId);
+
+  if (body.event === 'RING') {
+    // Faqat tashqi raqamdan (ichki qo'ng'iroq va chiquvchida raqam qisqa yoki xodimniki)
+    const key = digits(body.number).slice(-9);
+    if (!isExternal(body.number ?? '')) return { ignored: true };
+    if (!call) {
+      const client = await one<{ id: number; name: string; accountantId: number | null; accountantName: string | null }>(
+        pool,
+        `SELECT c.id, c.name, c.accountant_id AS "accountantId", a.full_name AS "accountantName"
+         FROM client c LEFT JOIN app_user a ON a.id = c.accountant_id
+         WHERE c.deleted_at IS NULL AND fn_phone_keys(c.phone) @> ARRAY[$1]
+         ORDER BY c.in_reports DESC, c.id LIMIT 1`,
+        [key],
+      );
+      const lead = client
+        ? null
+        : await one<{ id: number; name: string; status: string }>(
+            pool,
+            `SELECT id, name, status FROM lead WHERE fn_phone_keys(phone) @> ARRAY[$1] ORDER BY id DESC LIMIT 1`,
+            [key],
+          );
+      const leaders = await q<LiveUser>(pool, `SELECT id, role FROM app_user WHERE role = 'LEADER' AND active AND deleted_at IS NULL`);
+      call = { at: now, number: body.number!.trim(), match: { client: client ?? null, lead: lead ?? null }, recipients: new Set() };
+      liveCalls.set(body.callId, call);
+      users.push(...(leaders as (LiveUser & { name: string })[]));
+    }
+    // Ring group: har xodimga bitta RING keladi — xabar faqat yangi qabul qiluvchilarga
+    const c = call;
+    let sent = 0;
+    for (const u of users) {
+      if (c.recipients.has(u.id)) continue;
+      c.recipients.add(u.id);
+      emitToUser(u.id, 'call-ring', liveView(u, body.callId, c));
+      sent++;
+    }
+    return { sent };
+  }
+
+  if (!call) return { ignored: true };
+  if (body.event === 'ANSWER') {
+    const who = users[0];
+    // Ko'targan xodimga (pickup — jiringlamagan bo'lsa ham) xabar qoladi; qolganlarga "ko'tardi: X"
+    if (who && !call.recipients.has(who.id)) {
+      call.recipients.add(who.id);
+      emitToUser(who.id, 'call-ring', liveView(who, body.callId, call));
+    }
+    emitToUsers(call.recipients, 'call-answered', { callId: body.callId, userId: who?.id ?? null, userName: who?.name ?? null });
+    return { sent: call.recipients.size };
+  }
+  emitToUsers(call.recipients, 'call-end', { callId: body.callId });
+  liveCalls.delete(body.callId);
+  return { sent: call.recipients.size };
+}
+
+callsRouter.post('/live', async (req, res) => {
+  if (!config.pbx.ingestToken) throw notFound('Endpoint');
+  if (!tokenOk(req)) throw new AppError(401, 'UNAUTHORIZED', 'Token noto\'g\'ri');
+  res.json(await liveCallEvent(parse(liveBody, req.body)));
 });
 
 callsRouter.use(requireAuth);

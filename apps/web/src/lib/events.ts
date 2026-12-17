@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { getAccessToken, refreshAccess } from './api';
 import { clearTgTyping, patchTgDialogs, removeTgMessages, setTgReadOutbox, setTgTyping, tgKeys, upsertTgMessage } from './tgCache';
-import type { AppNotification, ChatMessageEvent, TgDialog, TgMessage } from './types';
+import type { AppNotification, CallLiveEvent, ChatMessageEvent, TgDialog, TgMessage } from './types';
 
 /**
  * Backend SSE (/api/events) ga ulanish. Yangi bildirishnoma kelsa: ro'yxatlar yangilanadi va callback chaqiriladi.
@@ -13,6 +13,7 @@ export function useServerEvents(
   onNotification: (n: AppNotification) => void,
   onChatMessage?: (m: ChatMessageEvent) => void,
   onTgMessage?: (peerId: string, m: TgMessage) => void,
+  onCall?: (e: CallLiveEvent) => void,
 ) {
   const qc = useQueryClient();
   const cb = useRef(onNotification);
@@ -21,6 +22,8 @@ export function useServerEvents(
   chatCb.current = onChatMessage;
   const onTgMessageRef = useRef(onTgMessage);
   onTgMessageRef.current = onTgMessage;
+  const onCallRef = useRef(onCall);
+  onCallRef.current = onCall;
 
   useEffect(() => {
     if (!enabled) return;
@@ -101,6 +104,12 @@ export function useServerEvents(
         const { peerId } = JSON.parse((e as MessageEvent).data) as { peerId: string };
         void qc.invalidateQueries({ queryKey: tgKeys.pinned(peerId) });
       });
+      // Jonli kiruvchi qo'ng'iroq (AMI): jiringlayotgan xodimga va rahbarlarga
+      for (const type of ['call-ring', 'call-answered', 'call-end'] as const) {
+        es.addEventListener(type, (e) => {
+          onCallRef.current?.({ type, ...JSON.parse((e as MessageEvent).data) } as CallLiveEvent);
+        });
+      }
       es.addEventListener('tg-status', () => {
         void qc.invalidateQueries({ queryKey: ['tg'] });
       });
