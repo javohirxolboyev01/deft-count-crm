@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
  * Sidebardagi qorbobo (qor effekti bilan birga yoqiladi/o'chadi — Sozlamalar → Ko'rinish).
  * Shapkasiga mayda qor parchalari yog'adi: har biri tushgan joyida qatlamni qalinlashtiradi (qatlam
  * shapka shaklini kuzatadi, tik joydan sirg'anadi, asta tekislanadi). Qatlam ~FILL_SECONDS da to'lsa
- * ko'zini yumib boshini silkitadi va qorni qoqib tashlaydi. Bosilsa ham darhol qoqadi. Animatsiya React render'siz — ref'lar orqali (rAF),
+ * ko'zini yumib boshini odamdek chapga-o'ngga burib silkitadi va qorni qoqib tashlaydi. Bosilsa ham darhol qoqadi. Animatsiya React render'siz — ref'lar orqali (rAF),
  * tab yashirin bo'lsa brauzer rAF'ni o'zi to'xtatadi.
  */
 const FILL_SECONDS = 10;
@@ -26,6 +26,8 @@ const VIEW_W = 228;
 const HEAD_DY = 4; // bosh guruhi 4px pastga surilgan (koordinatalarni moslash uchun)
 const fadeY = (x: number) => (x > 112 && x < 224 ? 160 : 167); // parcha shu chuqurlikda qorga singadi
 const EYE_Y = 77;
+const TURN_PX = 7; // bosh burilganda yuz (ko'z, burun, yonoq) shuncha px yonga suriladi
+const TURN_HZ = 3.2; // odam boshini "yo'q" deb silkitish tezligi
 const SVGNS = 'http://www.w3.org/2000/svg';
 const INK = '#2a2526'; // ingichka qora kontur (qo'lda chizilgan rasm kabi)
 const RED_EDGE = '#7d1813'; // qizil qismlar konturi
@@ -86,6 +88,7 @@ export function SidebarSnowman() {
   const pile = useRef<SVGPathElement>(null);
   const dome = useRef<SVGPathElement>(null);
   const flakesG = useRef<SVGGElement>(null);
+  const face = useRef<SVGGElement>(null);
   const eyesOpen = useRef<SVGGElement>(null);
   const eyesShut = useRef<SVGGElement>(null);
   const scarfTail = useRef<SVGGElement>(null);
@@ -257,15 +260,18 @@ export function SidebarSnowman() {
       let dy = Math.sin(time * 1.7) * 0.7;
       let arms = Math.sin(time * 1.3) * 2;
       let closed = false;
+      let yaw = 0; // -1..1: bosh chapga/o'ngga burilgan
 
       if (shake) {
         shake.t += dt;
         const p = shake.t / SHAKE_SECONDS;
         const env = Math.pow(1 - Math.min(p, 1), 1.3);
-        const w = Math.sin(shake.t * Math.PI * 2 * 5.5);
-        angle = w * 16 * env;
-        dy -= Math.abs(w) * 1.5 * env;
-        arms += w * 10 * env;
+        const w = Math.sin(shake.t * Math.PI * 2 * TURN_HZ);
+        // 2D'da burilish: yuz bosh ichida yonga suriladi (pastda), bosh esa ozgina qiyshayib, siljiydi
+        yaw = w * env;
+        angle = w * 6 * env;
+        dy -= Math.abs(w) * 1 * env;
+        arms += w * 8 * env;
         closed = p < 0.85;
         if (!shake.released && shake.t > 0.1) {
           shake.released = true;
@@ -288,7 +294,12 @@ export function SidebarSnowman() {
 
       head.current?.setAttribute(
         'transform',
-        `translate(0 ${dy.toFixed(2)}) rotate(${angle.toFixed(2)} ${NECK.x} ${NECK.y})`,
+        `translate(${(yaw * 1.5).toFixed(2)} ${dy.toFixed(2)}) rotate(${angle.toFixed(2)} ${NECK.x} ${NECK.y})`,
+      );
+      // yuz burilgan tomonga suriladi va perspektivadan torayadi (bosh chetidan kesiladi)
+      face.current?.setAttribute(
+        'transform',
+        `translate(${(NECK.x + yaw * TURN_PX).toFixed(2)} 0) scale(${(1 - Math.abs(yaw) * 0.14).toFixed(3)} 1) translate(${-NECK.x} 0)`,
       );
       scarfTail.current?.setAttribute(
         'transform',
@@ -494,50 +505,54 @@ export function SidebarSnowman() {
           <g transform="translate(0 4)">
             <g ref={head}>
               <Ball cx={NECK.x} cy={81} rx={21} ry={19} clip="sm-clip-head" shadowY={64} shadowRx={20} />
-              <g ref={eyesOpen}>
-                {/* og'iz yo'q — xursandlik ko'zda: pastdan yoy bo'lib kulib turgan ko'mir ko'zlar ◠ ◠ */}
-                <path
-                  d="M159.6 78.6C160.2 73.6 165.8 73.6 166.4 78.6C165.2 77 160.8 77 159.6 78.6Z"
-                  fill="#1f1a1b"
-                  stroke="#1f1a1b"
-                  strokeWidth=".8"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M173.6 78.6C174.2 73.6 179.8 73.6 180.4 78.6C179.2 77 174.8 77 173.6 78.6Z"
-                  fill="#1f1a1b"
-                  stroke="#1f1a1b"
-                  strokeWidth=".8"
-                  strokeLinejoin="round"
-                />
-                <circle cx="162" cy="75.6" r=".55" fill="#fff" opacity=".6" />
-                <circle cx="176" cy="75.6" r=".55" fill="#fff" opacity=".6" />
+              <g clipPath="url(#sm-clip-head)">
+                <g ref={face}>
+                  <g ref={eyesOpen}>
+                    {/* og'iz yo'q — xursandlik ko'zda: pastdan yoy bo'lib kulib turgan ko'mir ko'zlar ◠ ◠ */}
+                    <path
+                      d="M159.6 78.6C160.2 73.6 165.8 73.6 166.4 78.6C165.2 77 160.8 77 159.6 78.6Z"
+                      fill="#1f1a1b"
+                      stroke="#1f1a1b"
+                      strokeWidth=".8"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M173.6 78.6C174.2 73.6 179.8 73.6 180.4 78.6C179.2 77 174.8 77 173.6 78.6Z"
+                      fill="#1f1a1b"
+                      stroke="#1f1a1b"
+                      strokeWidth=".8"
+                      strokeLinejoin="round"
+                    />
+                    <circle cx="162" cy="75.6" r=".55" fill="#fff" opacity=".6" />
+                    <circle cx="176" cy="75.6" r=".55" fill="#fff" opacity=".6" />
+                  </g>
+                  {/* silkinayotganda qattiq yumilgan ko'zlar > < */}
+                  <g
+                    ref={eyesShut}
+                    style={{ display: 'none' }}
+                    fill="none"
+                    stroke="#231d1e"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  >
+                    <path d="M160.5 74.5l5 2.5l-5 2.5M179.5 74.5l-5 2.5l5 2.5" strokeLinejoin="round" />
+                  </g>
+                  <ellipse cx="158.5" cy="83" rx="3.6" ry="2.2" fill="#ff8fa3" opacity=".45" filter="url(#sm-blur)" />
+                  <ellipse cx="181.5" cy="83" rx="3.6" ry="2.2" fill="#ff8fa3" opacity=".45" filter="url(#sm-blur)" />
+                  {/* yaltiroq qizil burun */}
+                  <ellipse
+                    cx={NECK.x + 0.6}
+                    cy="85.6"
+                    rx="3.6"
+                    ry="1.4"
+                    fill="#6f8aa8"
+                    opacity=".35"
+                    filter="url(#sm-blur)"
+                  />
+                  <circle cx={NECK.x} cy="83" r="3.5" fill="url(#sm-red)" stroke={RED_EDGE} strokeWidth=".7" />
+                  <circle cx={NECK.x - 1.2} cy="81.7" r="1" fill="#fff" opacity=".85" />
+                </g>
               </g>
-              {/* silkinayotganda qattiq yumilgan ko'zlar > < */}
-              <g
-                ref={eyesShut}
-                style={{ display: 'none' }}
-                fill="none"
-                stroke="#231d1e"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              >
-                <path d="M160.5 74.5l5 2.5l-5 2.5M179.5 74.5l-5 2.5l5 2.5" strokeLinejoin="round" />
-              </g>
-              <ellipse cx="158.5" cy="83" rx="3.6" ry="2.2" fill="#ff8fa3" opacity=".45" filter="url(#sm-blur)" />
-              <ellipse cx="181.5" cy="83" rx="3.6" ry="2.2" fill="#ff8fa3" opacity=".45" filter="url(#sm-blur)" />
-              {/* yaltiroq qizil burun */}
-              <ellipse
-                cx={NECK.x + 0.6}
-                cy="85.6"
-                rx="3.6"
-                ry="1.4"
-                fill="#6f8aa8"
-                opacity=".35"
-                filter="url(#sm-blur)"
-              />
-              <circle cx={NECK.x} cy="83" r="3.5" fill="url(#sm-red)" stroke={RED_EDGE} strokeWidth=".7" />
-              <circle cx={NECK.x - 1.2} cy="81.7" r="1" fill="#fff" opacity=".85" />
 
               {/* to'qilgan qizil shapka */}
               <path
