@@ -17,7 +17,8 @@ export const CLIENT = `c.id, c.stir, c.name, c.contact_person AS "contactPerson"
   a.full_name AS "accountantName", c.status, c.note, c.created_at AS "createdAt", c.updated_at AS "updatedAt",
   c.monthly_fee AS "monthlyFee", c.bank_key AS "bankKey", c.employee_count AS "employeeCount",
   c.mehnat_checked_at AS "mehnatCheckedAt", c.mehnat_login AS "mehnatLogin",
-  (c.mehnat_password_enc IS NOT NULL) AS "hasMehnatPassword", c.in_reports AS "inReports", c.in_works AS "inWorks"`;
+  (c.mehnat_password_enc IS NOT NULL) AS "hasMehnatPassword", c.in_reports AS "inReports", c.in_works AS "inWorks",
+  c.related_persons AS "relatedPersons"`;
 export const FROM = `FROM client c LEFT JOIN app_user a ON a.id = c.accountant_id`;
 
 /** Buxgalter ulushi foizi (sozlamada, standart 30) */
@@ -102,6 +103,12 @@ export const clientInput = z.object({
   contactPerson: z.string().trim().max(10000).nullable().optional(),
   // Bir nechta raqam vergul bilan (kartada 5 tagacha): "+998 90 123 45 67, +998 93 ..."
   phone: z.string().trim().max(10000).nullable().optional(),
+  // Aloqador shaxslar (V58): ijarachi va boshqalar — ism + telefon, soni cheklanmaydi (200 — suiiste'moldan himoya)
+  relatedPersons: z
+    .array(z.object({ name: z.string().trim().max(300), phone: z.string().trim().max(100) }))
+    .max(200)
+    .transform((rows) => rows.filter((r) => r.name || r.phone))
+    .optional(),
   // Faqat ikki qiymat (CLAUDE.md "Asosiy qoida")
   taxType: z.enum(['AOS', 'QQS', 'YATT']),
   taxTypeEffectiveFrom: isoDate.nullable().optional(),
@@ -344,7 +351,7 @@ clientsRouter.patch('/:id', async (req, res) => {
   // (rahbar qarori 2026-12-17). Bo'limlar (inWorks) va "ko'rib chiqildi" (reviewed) ham faqat rahbar
   const ACCOUNTANT_FIELDS = [
     'stir', 'name', 'taxType', 'taxTypeEffectiveFrom',
-    'contactPerson', 'phone', 'note', 'bankKey', 'employeeCount', 'mehnatCheckedAt', 'mehnatLogin', 'mehnatPassword',
+    'contactPerson', 'phone', 'relatedPersons', 'note', 'bankKey', 'employeeCount', 'mehnatCheckedAt', 'mehnatLogin', 'mehnatPassword',
   ];
   if (!isLeader(u) && Object.keys(body).some((k) => k !== 'reviewed' && !ACCOUNTANT_FIELDS.includes(k))) throw forbidden();
   // Parol diff'ga kirmaydi (oldingi qiymat ochilmaydi): berilgan bo'lsa har doim yoziladi
@@ -385,7 +392,8 @@ clientsRouter.patch('/:id', async (req, res) => {
          mehnat_checked_at = CASE WHEN $23 THEN $24::date ELSE mehnat_checked_at END,
          mehnat_login = CASE WHEN $25 THEN $26 ELSE mehnat_login END,
          mehnat_password_enc = CASE WHEN $27 THEN $28 ELSE mehnat_password_enc END,
-         in_works = coalesce($29, in_works)
+         in_works = coalesce($29, in_works),
+         related_persons = coalesce($30::jsonb, related_persons)
        WHERE id = $1`,
       [
         id,
@@ -418,6 +426,7 @@ clientsRouter.patch('/:id', async (req, res) => {
         pwChanged,
         body.mehnatPassword ? encryptSecret(body.mehnatPassword) : null,
         body.inWorks ?? null,
+        body.relatedPersons === undefined ? null : JSON.stringify(body.relatedPersons),
       ],
     );
     if (taxChanged || (body.taxTypeEffectiveFrom && body.taxType)) {

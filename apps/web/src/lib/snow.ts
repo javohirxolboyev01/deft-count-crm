@@ -1,75 +1,60 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
+import { api } from './api';
 
-// Qor effekti tanlovlari — faqat shu brauzerda (localStorage), serverga yozilmaydi: shaxsiy ko'rinish sozlamasi.
-const KEY = 'snow-enabled';
-// Qor kartalar ustidan ham yog'adimi (true) yoki faqat fonda, kartalar ostida (false)
-const OVER_KEY = 'snow-over-cards';
-
-function initialEnabled(): boolean {
-  // TODO(tasdiqlash): standart — yoqilgan (preview'dagidek); "harakatni kamaytirish" yoqilgan tizimda o'chiq
-  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/**
+ * Qor effekti — firma bo'yicha bitta sozlama (rahbar so'rovi 2026-12-18, `GET/PUT /api/appearance`):
+ * rahbar Sozlamalarda yoqadi/o'chiradi, hamma xodimda darhol o'zgaradi (SSE 'appearance' → shu kesh, lib/events.ts).
+ * Oldin har brauzerda alohida (localStorage) edi.
+ */
+export interface Appearance {
+  snow: boolean;
+  snowOverCards: boolean;
 }
 
-// TODO(tasdiqlash): standart — kartalar ustida (avvalgi ko'rinish o'zgarmasin)
-const initialOver = () => true;
+export const appearanceKey = ['appearance'] as const;
 
-function read(key: string, fallback: () => boolean): boolean {
-  try {
-    const v = localStorage.getItem(key);
-    if (v !== null) return v === '1';
-  } catch {
-    /* ignore */
-  }
-  return fallback();
-}
+// Server javobigacha (va xato bo'lsa) qor chiqmaydi: o'chirilgan bo'lsa bir zum ham ko'rinmasin
+const OFF: Appearance = { snow: false, snowOverCards: true };
 
-const state = {
-  enabled: read(KEY, initialEnabled),
-  overCards: read(OVER_KEY, initialOver),
+// "Harakatni kamaytirish" yoqilgan qurilmada qor ko'rsatilmaydi (sozlama yoqilgan bo'lsa ham)
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const subscribeMotion = (l: () => void) => {
+  motionQuery.addEventListener('change', l);
+  return () => motionQuery.removeEventListener('change', l);
 };
-// useSyncExternalStore uchun barqaror snapshot: faqat o'zgarganda yangi obyekt
-let snapshot = { ...state };
-const listeners = new Set<() => void>();
 
-function emit() {
-  snapshot = { ...state };
-  listeners.forEach((l) => l());
+// Eski shaxsiy tanlov endi ishlatilmaydi
+try {
+  localStorage.removeItem('snow-enabled');
+  localStorage.removeItem('snow-over-cards');
+} catch {
+  /* ignore */
 }
-
-function save(key: string, v: boolean) {
-  try {
-    localStorage.setItem(key, v ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
-}
-
-function setEnabled(v: boolean) {
-  state.enabled = v;
-  save(KEY, v);
-  emit();
-}
-
-function setOverCards(v: boolean) {
-  state.overCards = v;
-  save(OVER_KEY, v);
-  emit();
-}
-
-// Boshqa tabda o'zgartirilsa shu tab ham darhol yangilanadi
-window.addEventListener('storage', (e) => {
-  if (e.key === KEY) state.enabled = e.newValue === null ? initialEnabled() : e.newValue === '1';
-  else if (e.key === OVER_KEY) state.overCards = e.newValue === null ? initialOver() : e.newValue === '1';
-  else return;
-  emit();
-});
-
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
-};
 
 export function useSnow() {
-  const s = useSyncExternalStore(subscribe, () => snapshot);
-  return { enabled: s.enabled, setEnabled, overCards: s.overCards, setOverCards };
+  const qc = useQueryClient();
+  const reduced = useSyncExternalStore(subscribeMotion, () => motionQuery.matches);
+  const q = useQuery({ queryKey: appearanceKey, queryFn: () => api.get<Appearance>('/appearance'), staleTime: Infinity });
+  const cur = q.data ?? OFF;
+  // Faqat rahbar (server requireLeader). Optimistik: Switch darhol almashadi, xatoda qaytadi
+  const save = useMutation({
+    mutationFn: (patch: Partial<Appearance>) => api.put<Appearance>('/appearance', patch),
+    onMutate: (patch) => {
+      const before = qc.getQueryData<Appearance>(appearanceKey);
+      qc.setQueryData<Appearance>(appearanceKey, { ...cur, ...patch });
+      return { before };
+    },
+    onError: (_e, _p, ctx) => qc.setQueryData(appearanceKey, ctx?.before),
+    onSuccess: (data) => qc.setQueryData(appearanceKey, data),
+  });
+  return {
+    /** Sozlama qiymati (Sozlamalar sahifasidagi almashtirgich) */
+    enabled: cur.snow,
+    /** Shu qurilmada haqiqatan ko'rsatiladimi */
+    visible: cur.snow && !reduced,
+    overCards: cur.snowOverCards,
+    setEnabled: (v: boolean) => save.mutate({ snow: v }),
+    setOverCards: (v: boolean) => save.mutate({ snowOverCards: v }),
+  };
 }

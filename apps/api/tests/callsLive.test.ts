@@ -34,13 +34,14 @@ beforeAll(async () => {
   await pool.query(`UPDATE app_user SET phone_ext = '300' WHERE id = $1`, [op]);
   clientId = (await one(
     pool,
-    `INSERT INTO client (stir, name, name_normalized, contact_person, phone, accountant_id, status)
-     VALUES ('300000001', 'ALFA MCHJ', 'alfa mchj', 'Karimov Anvar, Saidova Dilnoza', '+998 90 123-45-67, +998 93 555-66-77', $1, 'ACTIVE') RETURNING id`,
+    `INSERT INTO client (stir, name, name_normalized, contact_person, phone, accountant_id, status, related_persons)
+     VALUES ('300000001', 'ALFA MCHJ', 'alfa mchj', 'Karimov Anvar, Saidova Dilnoza', '+998 90 123-45-67, +998 93 555-66-77', $1, 'ACTIVE',
+             '[{"name": "Arendator — Ali aka", "phone": "+998 99 111-22-33"}]') RETURNING id`,
     [team.acc1],
   ))!.id;
   leadId = (await one(
     pool,
-    `INSERT INTO lead (stir, name, name_normalized, phone) VALUES ('400000001', 'BETA', 'beta', '+998977778899') RETURNING id`,
+    `INSERT INTO lead (stir, name, name_normalized, phone, director) VALUES ('400000001', 'BETA', 'beta', '+998977778899', 'Valiyev Ali') RETURNING id`,
   ))!.id;
 });
 
@@ -62,6 +63,7 @@ describe("Jonli kiruvchi qo'ng'iroq (/api/calls/live)", () => {
       id: clientId,
       name: 'ALFA MCHJ',
       contactPerson: 'Karimov Anvar',
+      relatedPerson: null,
       accountantName: 'Aziza',
       canOpen: true,
     });
@@ -71,6 +73,7 @@ describe("Jonli kiruvchi qo'ng'iroq (/api/calls/live)", () => {
       id: clientId,
       name: 'ALFA MCHJ',
       contactPerson: 'Karimov Anvar',
+      relatedPerson: null,
       accountantName: 'Aziza',
       canOpen: false,
     });
@@ -88,9 +91,39 @@ describe("Jonli kiruvchi qo'ng'iroq (/api/calls/live)", () => {
     expect((await live({ event: 'END', callId: 'c1' }).expect(200)).body).toEqual({ ignored: true });
   });
 
+  it("aloqador shaxs raqami: mijoz topiladi, mas'ul shaxs o'rniga aloqador shaxs ismi", async () => {
+    await live({ event: 'RING', callId: 'c7', number: '+998991112233', exts: ['101'] }).expect(200);
+    expect(to(team.acc1, 'call-ring')[0].data.client).toMatchObject({
+      id: clientId,
+      contactPerson: null,
+      relatedPerson: 'Arendator — Ali aka',
+      canOpen: true,
+    });
+    await live({ event: 'END', callId: 'c7' }).expect(200);
+  });
+
+  it("oxirgi qo'ng'iroqlar: aloqador shaxs raqami ham kompaniyaniki, ko'pi bilan 3 ta, yangisi birinchi", async () => {
+    for (const [i, num] of ['991112233', '901234567', '935556677', '901234567'].entries())
+      await pool.query(
+        `INSERT INTO call_log (source_key, uniqueid, direction, external_number, started_at, billsec, disposition, raw)
+         VALUES ($1, $1, 'IN', $2, $3, 10, 'ANSWERED', '{}')`,
+        [`r${i}`, num, `2026-12-1${i}T10:00:00Z`],
+      );
+    await live({ event: 'RING', callId: 'c8', number: '+998901234567', exts: ['101'] }).expect(200);
+    const calls = to(team.acc1, 'call-ring')[0].data.lastCalls as { at: string }[];
+    expect(calls.map((c) => c.at)).toEqual(['2026-12-13T10:00:00.000Z', '2026-12-12T10:00:00.000Z', '2026-12-11T10:00:00.000Z']);
+    sent.length = 0;
+    await pool.query(`DELETE FROM call_log WHERE source_key IN ('r1', 'r2', 'r3')`);
+    await live({ event: 'RING', callId: 'c9', number: '+998901234567', exts: ['101'] }).expect(200);
+    expect(to(team.acc1, 'call-ring')[0].data.lastCalls).toMatchObject([{ at: '2026-12-10T10:00:00.000Z' }]);
+    await pool.query(`DELETE FROM call_log`);
+    await live({ event: 'END', callId: 'c8' }).expect(200);
+    await live({ event: 'END', callId: 'c9' }).expect(200);
+  });
+
   it("lead: operatorga ko'rinadi, buxgalterga yo'q", async () => {
     await live({ event: 'RING', callId: 'c2', number: '977778899', exts: ['300', '101'] }).expect(200);
-    expect(to(op, 'call-ring')[0].data.lead).toEqual({ id: leadId, name: 'BETA', status: 'NEW' });
+    expect(to(op, 'call-ring')[0].data.lead).toEqual({ id: leadId, name: 'BETA', status: 'NEW', director: 'Valiyev Ali' });
     expect(to(team.leader, 'call-ring')[0].data.lead?.id).toBe(leadId);
     expect(to(team.acc1, 'call-ring')[0].data.lead).toBeNull();
   });
@@ -109,15 +142,18 @@ describe("Jonli kiruvchi qo'ng'iroq (/api/calls/live)", () => {
     await ins('k4', 'c5', 'IN', '901234567', '2026-12-16T10:00:00Z', 'ANSWERED', 5, team.acc1);
     await ins('k5', 'u9', 'INTERNAL', '901234567', '2026-12-16T11:00:00Z', 'ANSWERED', 5, team.acc1);
     await live({ event: 'RING', callId: 'c5', number: '+998901234567', exts: ['102'] }).expect(200);
-    const want = { at: '2026-12-15T10:00:00.000Z', direction: 'OUT', disposition: 'ANSWERED', billsec: 192, userName: 'Aziza' };
-    expect(to(team.acc2, 'call-ring')[0].data.lastCall).toEqual(want);
-    expect(to(team.leader, 'call-ring')[0].data.lastCall).toEqual(want);
+    const want = [
+      { at: '2026-12-15T10:00:00.000Z', direction: 'OUT', disposition: 'ANSWERED', billsec: 192, userName: 'Aziza' },
+      { at: '2026-12-10T09:00:00.000Z', direction: 'IN', disposition: 'NO ANSWER', billsec: 0, userName: null },
+    ];
+    expect(to(team.acc2, 'call-ring')[0].data.lastCalls).toEqual(want);
+    expect(to(team.leader, 'call-ring')[0].data.lastCalls).toEqual(want);
     // Noma'lum raqam: faqat rahbarga
     await ins('k6', 'u6', 'IN', '935550000', '2026-12-14T10:00:00Z', 'ANSWERED', 30, team.acc1);
     await live({ event: 'RING', callId: 'c6', number: '998935550000', exts: ['102'] }).expect(200);
-    const last = (id: number) => sent.find((x) => x.userId === id && x.data.callId === 'c6')!.data.lastCall;
-    expect(last(team.leader)).toMatchObject({ billsec: 30 });
-    expect(last(team.acc2)).toBeNull();
+    const last = (id: number) => sent.find((x) => x.userId === id && x.data.callId === 'c6')!.data.lastCalls;
+    expect(last(team.leader)).toMatchObject([{ billsec: 30 }]);
+    expect(last(team.acc2)).toEqual([]);
     await pool.query(`DELETE FROM call_log`);
   });
 

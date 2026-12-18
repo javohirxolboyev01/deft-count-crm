@@ -39,6 +39,11 @@ export function emitToUsers(userIds: Iterable<number>, event: string, data: unkn
   for (const id of userIds) for (const res of connections.get(id) ?? []) res.write(msg);
 }
 
+/** Barcha ulangan xodimlarga (masalan, firma bo'yicha ko'rinish sozlamasi) */
+export function emitToAll(event: string, data: unknown) {
+  emitToUsers(connections.keys(), event, data);
+}
+
 export function closeAllStreams() {
   for (const set of connections.values()) for (const res of set) res.end();
   connections.clear();

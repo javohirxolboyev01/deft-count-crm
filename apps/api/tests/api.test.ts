@@ -125,6 +125,13 @@ describe('mijozlar', () => {
     const own = (await A1.get(`/api/clients/${aosClient}`)).body;
     expect((await A1.patch(`/api/clients/${aosClient}`, { stir: own.stir, name: own.name, taxType: 'AOS' })).status).toBe(200);
     expect((await A1.patch(`/api/clients/${aosClient}`, { phone: '+998901112233' })).status).toBe(200);
+    // Aloqador shaxslar (V58): buxgalter ham yozadi, bo'sh qatorlar tashlanadi
+    const rel = await A1.patch(`/api/clients/${aosClient}`, {
+      relatedPersons: [{ name: 'Arendator — Ali aka', phone: '+998 90 111 22 33' }, { name: ' ', phone: '' }, { name: '', phone: '+998 93 444 55 66' }],
+    });
+    expect(rel.status).toBe(200);
+    expect(rel.body.relatedPersons).toEqual([{ name: 'Arendator — Ali aka', phone: '+998 90 111 22 33' }, { name: '', phone: '+998 93 444 55 66' }]);
+    expect((await L.get(`/api/clients/${aosClient}`)).body.relatedPersons).toHaveLength(2);
     // Boshqa buxgalterning mijozi — yo'q
     expect((await A1.patch(`/api/clients/${qqsClient}`, { phone: '+998901112233' })).status).toBe(404);
   });

@@ -111,6 +111,9 @@ export default {
         'fade-in': { from: { opacity: '0' } },
         'pop-in': { from: { opacity: '0', transform: 'scale(0.95)' } },
         'slide-in': { from: { transform: 'translateX(100%)' } },
+        // Qo'ng'iroq paneli (o'ng pastda): ekran pastidan chiqadi, yopilganda pastga tushib ketadi
+        'call-up': { from: { transform: 'translateY(100%)' } },
+        'call-down': { to: { transform: 'translateY(100%)' } },
         'spin-fade': { from: { opacity: '1' }, to: { opacity: '0' } },
         // Qo'ng'iroq: qisqa chayqalish, keyin tinch pauza (infinite bilan davriy "jaranglaydi")
         'bell-ring': {
@@ -131,6 +134,8 @@ export default {
         'fade-in': 'fade-in 150ms ease-out',
         'pop-in': 'pop-in 200ms ease-out',
         'slide-in': 'slide-in 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+        'call-up': 'call-up 450ms cubic-bezier(0.16, 1, 0.3, 1)',
+        'call-down': 'call-down 300ms cubic-bezier(0.7, 0, 0.84, 0) forwards',
         'spin-fade': 'spin-fade 1.2s linear infinite',
         'bell-ring': 'bell-ring 3.5s ease-in-out infinite',
         'badge-pop': 'badge-pop 400ms cubic-bezier(0.34, 1.56, 0.64, 1)',

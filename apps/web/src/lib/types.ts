@@ -64,6 +64,11 @@ export interface AccountantOption {
   openCount: number;
 }
 
+export interface RelatedPerson {
+  name: string;
+  phone: string;
+}
+
 export interface Client {
   id: number;
   /** null: importda STIR yo'q/noto'g'ri/takroriy (V26), fayldagi matn stirRaw'da */
@@ -72,6 +77,8 @@ export interface Client {
   name: string;
   contactPerson: string | null;
   phone: string | null;
+  /** Aloqador shaxslar (V58): ijarachi va boshqalar, soni cheklanmaydi */
+  relatedPersons: RelatedPerson[];
   /** null: importda tanilmagan ("to'ldirilmagan"), fayldagi matn taxTypeRaw'da; vazifa chiqmaydi */
   taxType: TaxType | null;
   taxTypeRaw: string | null;
@@ -756,10 +763,10 @@ export type CallLiveEvent =
       callId: string;
       number: string;
       /** contactPerson — qo'ng'iroq qilgan raqamning mas'ul shaxsi (topilmasa null) */
-      client: { id: number; name: string; contactPerson: string | null; accountantName: string | null; canOpen: boolean } | null;
-      lead: { id: number; name: string; status: string } | null;
+      client: { id: number; name: string; contactPerson: string | null; relatedPerson: string | null; accountantName: string | null; canOpen: boolean } | null;
+      lead: { id: number; name: string; status: string; director: string | null } | null;
       /** Oldingi qo'ng'iroq (shu mijozning istalgan raqami yoki shu raqam) */
-      lastCall: { at: string; direction: 'IN' | 'OUT'; disposition: string; billsec: number; userName: string | null } | null;
+      lastCalls: { at: string; direction: 'IN' | 'OUT'; disposition: string; billsec: number; userName: string | null }[];
     }
   | { type: 'call-answered'; callId: string; userId: number | null; userName: string | null }
   | { type: 'call-end'; callId: string };

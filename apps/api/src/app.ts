@@ -20,6 +20,7 @@ import { leadsRouter } from './modules/leads';
 import { notificationsRouter } from './modules/notifications';
 import { serverRouter } from './modules/railway';
 import { settingsRouter } from './modules/settings';
+import { appearanceRouter } from './modules/appearance';
 import { sheetsRouter } from './modules/sheets/routes';
 import { tasksRouter } from './modules/tasks';
 import { tgRouter, tgStreamRouter } from './modules/tgRoutes';
@@ -58,6 +59,8 @@ export function createApp() {
   app.use('/api/users', staff, usersRouter);
   app.use('/api/clients', staff, clientsRouter);
   app.use('/api/settings', staff, settingsRouter);
+  // Ko'rinish (qor effekti): hamma rol o'qiydi (operator ham), faqat rahbar yozadi
+  app.use('/api/appearance', appearanceRouter);
   app.use('/api/tasks', staff, tasksRouter);
   app.use('/api/task-transfers', staff, transfersRouter);
   app.use('/api/generator', staff, generatorRouter);

@@ -9,7 +9,7 @@ type Flake = { x: number; y: number; r: number; speed: number; drift: number; ph
  * pointer-events: none — hech narsani bosishga xalaqit bermaydi. Tab yashirin bo'lsa animatsiya to'xtaydi.
  */
 export function SnowEffect() {
-  const { enabled, overCards } = useSnow();
+  const { visible: enabled, overCards } = useSnow();
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {

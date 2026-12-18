@@ -559,7 +559,7 @@ function OverdueReminderCard() {
   );
 }
 
-/** Shaxsiy ko'rinish — faqat shu brauzerda saqlanadi (serverga yozilmaydi) */
+/** Ko'rinish — firma bo'yicha (rahbar o'zgartiradi, hamma xodimda darhol: /api/appearance + SSE) */
 function AppearanceCard() {
   const { t } = useTranslation();
   const snow = useSnow();

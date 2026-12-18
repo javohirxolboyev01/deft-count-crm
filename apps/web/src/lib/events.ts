@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { getAccessToken, refreshAccess } from './api';
+import { type Appearance, appearanceKey } from './snow';
 import { clearTgTyping, patchTgDialogs, removeTgMessages, setTgReadOutbox, setTgTyping, tgKeys, upsertTgMessage } from './tgCache';
 import type { AppNotification, CallLiveEvent, ChatMessageEvent, TgDialog, TgMessage } from './types';
 
@@ -94,7 +95,10 @@ export function useServerEvents(
       });
       // Qayta ulanish (internet uzilib qolgan): shu orada kelgan Telegram xabarlari o'tkazib yuborilmasin
       es.addEventListener('ready', () => {
-        if (connectedOnce) void qc.invalidateQueries({ queryKey: ['tg'] });
+        if (connectedOnce) {
+          void qc.invalidateQueries({ queryKey: ['tg'] });
+          void qc.invalidateQueries({ queryKey: appearanceKey });
+        }
         connectedOnce = true;
       });
       es.addEventListener('tg-folders', () => {
@@ -110,6 +114,10 @@ export function useServerEvents(
           onCallRef.current?.({ type, ...JSON.parse((e as MessageEvent).data) } as CallLiveEvent);
         });
       }
+      // Ko'rinish (qor effekti) rahbar tomonidan o'zgartirildi — hammada darhol
+      es.addEventListener('appearance', (e) => {
+        qc.setQueryData<Appearance>(appearanceKey, JSON.parse((e as MessageEvent).data) as Appearance);
+      });
       es.addEventListener('tg-status', () => {
         void qc.invalidateQueries({ queryKey: ['tg'] });
       });

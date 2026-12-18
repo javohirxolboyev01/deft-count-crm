@@ -168,6 +168,7 @@ const ru: Dict = {
     to: { TODO: 'К выполнению', IN_PROGRESS: 'В работу (таймер)', WAITING_CLIENT: 'Ждём клиента', DONE: 'Выполнено', CANCELLED: '' },
   },
   clients: {
+    related: 'Связанные лица', relatedName: 'Имя (кто это)', relatedNamePlaceholder: 'Например: Арендатор — Али', relatedPhone: 'Телефон', addRelated: 'Добавить связанное лицо', removeRelated: 'Удалить связанное лицо',
     title: 'Клиенты', new: 'Новый клиент', card: 'Карточка клиента', stir: 'ИНН (STIR)', name: 'Название организации', contact: 'Контактное лицо (ФИО)',
     phone: 'Телефон', phoneHint: 'Только для связи: клиенту автоматические сообщения не отправляются. Звонки с любого из номеров привязываются к этому клиенту', addPhone: 'Добавить номер', removePhone: 'Удалить номер', addContact: 'Добавить контактное лицо', removeContact: 'Удалить контактное лицо', taxType: 'Налоговый режим',
     effectiveFrom: 'Режим действует с', effectiveFromHint: 'Пусто: с текущего месяца',
@@ -237,7 +238,7 @@ const ru: Dict = {
     rawUnknown: 'Значение из файла не распознано: «{{raw}}». Нажмите и выберите 1 / 0 / X',
   },
   settings: {
-    appearance: 'Внешний вид', snow: 'Эффект снега', snowHint: 'Лёгкий снегопад на фоне и снеговик в меню (только в этом браузере)', snowOverCards: 'Поверх карточек', snowOverCardsHint: 'Если выключено, снег идёт только на фоне, под карточками', snowman: 'Снеговик', snowmanBubble1: 'Тук-тук!', snowmanBubble2: 'Стряхнём снег', snowmanBubble3: 'со снеговика', snowmanBubble4: 'Deft Count?',
+    appearance: 'Внешний вид', snow: 'Эффект снега', snowHint: 'Лёгкий снегопад на фоне и снеговик в меню — включается/выключается у всех сотрудников', snowOverCards: 'Поверх карточек', snowOverCardsHint: 'Если выключено, снег идёт только на фоне, под карточками', snowman: 'Снеговик', snowmanBubble1: 'Тук-тук!', snowmanBubble2: 'Стряхнём снег', snowmanBubble3: 'со снеговика', snowmanBubble4: 'Deft Count?',
     title: 'Настройки', reportTypes: 'Типы отчётов', routineWorks: 'Ежемесячные работы', templates: 'Шаблоны для новой задачи',
     general: 'Общие', tab: { reports: 'Отчёты', routines: 'Ежемесячные работы', templates: 'Шаблоны', general: 'Общие' },
     field: {
@@ -430,7 +431,7 @@ const ru: Dict = {
     result: 'Результат', onlyMissed: 'Только пропущенные', unassigned: 'Не закреплён', total: 'Всего', outgoing: 'Исходящие',
     incoming: 'Входящие', missed: 'Пропущенные', internal: 'Внутренние', talkTime: 'Время разговоров', searchNumber: 'По номеру',
     play: 'Прослушать запись', recording: 'Запись', recordingLoading: 'Загрузка записи…',
-    noCalls: 'Звонков нет', noPhone: 'В карточке нет телефона', lastCall: 'Последний звонок',
+    noCalls: 'Звонков нет', noPhone: 'В карточке нет телефона', lastCall: 'Последний звонок', lastCalls: 'Последние звонки',
     dir: { IN: 'Входящий', OUT: 'Исходящий', INTERNAL: 'Внутренний', UNKNOWN: 'Неизвестно' },
     disp: { ANSWERED: 'Отвечен', 'NO ANSWER': 'Без ответа', BUSY: 'Занято', FAILED: 'Не соединился', CONGESTION: 'Не соединился' },
     status: { title: 'Подключение телефонии', off: 'Выключено: на сервере не задан PBX_INGEST_TOKEN', never: 'Агент ещё не подключался',
@@ -439,7 +440,8 @@ const ru: Dict = {
     live: {
       incoming: 'Входящий звонок', unknown: 'Неизвестный номер', accountant: 'Бухгалтер: {{name}}', lead: 'Новый клиент: {{status}}',
       open: 'Открыть карточку', answeredBy: 'Ответил(а): {{name}}', ringing: 'Звонит…', talking: 'Вы разговариваете',
-      ended: 'Звонок завершён', noAccountant: 'Бухгалтер не закреплён', contact: 'Контактное лицо: {{name}}',
+      ended: 'Звонок завершён', noAccountant: 'Бухгалтер не закреплён', contact: 'Контактное лицо: {{name}}', related: 'Связанное лицо: {{name}}',
+      contactLabel: 'Контактное лицо', relatedLabel: 'Связанное лицо', accountantLabel: 'Бухгалтер', leadLabel: 'Новый клиент', today: 'Сегодня', yesterday: 'Вчера', collapse: 'Свернуть', expand: 'Развернуть',
     },
     viz: {
       talkShort: 'Разговоры',

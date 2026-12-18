@@ -165,6 +165,7 @@ const uz = {
     to: { TODO: 'Bajarilishi kerak', IN_PROGRESS: 'Jarayonda (taymer)', WAITING_CLIENT: 'Mijozdan kutilmoqda', DONE: 'Bajarildi', CANCELLED: '' },
   },
   clients: {
+    related: 'Aloqador shaxslar', relatedName: 'Ism (kimligi)', relatedNamePlaceholder: 'Masalan: Arendator — Ali aka', relatedPhone: 'Telefon', addRelated: "Aloqador shaxs qo'shish", removeRelated: "Aloqador shaxsni o'chirish",
     title: 'Mijozlar', new: 'Yangi mijoz', card: 'Mijoz kartasi', stir: 'STIR', name: 'Korxona nomi', contact: "Mas'ul shaxs (FISh)",
     phone: 'Telefon', phoneHint: "Faqat aloqa uchun: mijozga avtomatik xabar yuborilmaydi. Qo'ng'iroqlar barcha raqamlar bo'yicha shu mijozga bog'lanadi", addPhone: "Raqam qo'shish", removePhone: "Raqamni o'chirish", addContact: "Mas'ul shaxs qo'shish", removeContact: "Mas'ul shaxsni o'chirish", taxType: 'Soliq turi',
     effectiveFrom: 'Soliq turi qachondan', effectiveFromHint: "Bo'sh bo'lsa: joriy oydan",
@@ -234,7 +235,7 @@ const uz = {
     rawUnknown: 'Fayldagi qiymat tanilmadi: «{{raw}}». Bosib 1 / 0 / X tanlang',
   },
   settings: {
-    appearance: "Ko'rinish", snow: 'Qor effekti', snowHint: "Fonda yengil qor va sidebarda qorbobo (faqat shu brauzerda)", snowOverCards: 'Kartalar ustida ham', snowOverCardsHint: "O'chirilsa qor faqat fonda yog'adi, kartalar ostida qoladi", snowman: 'Qorbobo', snowmanBubble1: 'Tuq-tuq!', snowmanBubble2: 'Deft Count qorbobosi', snowmanBubble3: 'ustidagi qorni', snowmanBubble4: 'qoqib tashlaymizmi?',
+    appearance: "Ko'rinish", snow: 'Qor effekti', snowHint: "Fonda yengil qor va sidebarda qorbobo — hamma xodimlarda yoqiladi/o'chiriladi", snowOverCards: 'Kartalar ustida ham', snowOverCardsHint: "O'chirilsa qor faqat fonda yog'adi, kartalar ostida qoladi", snowman: 'Qorbobo', snowmanBubble1: 'Tuq-tuq!', snowmanBubble2: 'Deft Count qorbobosi', snowmanBubble3: 'ustidagi qorni', snowmanBubble4: 'qoqib tashlaymizmi?',
     title: 'Sozlamalar', reportTypes: 'Hisobot turlari', routineWorks: 'Oylik doimiy ishlar', templates: 'Yangi vazifa uchun shablonlar',
     general: 'Umumiy', tab: { reports: 'Hisobotlar', routines: 'Oylik ishlar', templates: 'Shablonlar', general: 'Umumiy' },
     field: {
@@ -427,7 +428,7 @@ const uz = {
     result: 'Natija', onlyMissed: 'Faqat javobsiz', unassigned: 'Biriktirilmagan', total: 'Jami', outgoing: 'Chiquvchi',
     incoming: 'Kiruvchi', missed: 'Javobsiz', internal: 'Ichki', talkTime: 'Gaplashish vaqti', searchNumber: "Raqam bo'yicha",
     play: 'Yozuvni eshitish', recording: 'Yozuv', recordingLoading: 'Yozuv yuklanmoqda…',
-    noCalls: "Qo'ng'iroq yo'q", noPhone: "Kartada telefon raqami yo'q", lastCall: "Oxirgi qo'ng'iroq",
+    noCalls: "Qo'ng'iroq yo'q", noPhone: "Kartada telefon raqami yo'q", lastCall: "Oxirgi qo'ng'iroq", lastCalls: "Oxirgi qo'ng'iroqlar",
     dir: { IN: 'Kiruvchi', OUT: 'Chiquvchi', INTERNAL: 'Ichki', UNKNOWN: "Noma'lum" },
     disp: { ANSWERED: 'Javob berildi', 'NO ANSWER': 'Javob berilmadi', BUSY: 'Band', FAILED: "Ulanmadi", CONGESTION: "Ulanmadi" },
     status: { title: 'Telefoniya ulanishi', off: "O'chiq: serverda PBX_INGEST_TOKEN sozlanmagan", never: "Agent hali bog'lanmagan",
@@ -436,7 +437,8 @@ const uz = {
     live: {
       incoming: "Kiruvchi qo'ng'iroq", unknown: "Noma'lum raqam", accountant: 'Buxgalter: {{name}}', lead: 'Yangi mijoz: {{status}}',
       open: 'Kartani ochish', answeredBy: "Ko'tardi: {{name}}", ringing: 'Jiringlamoqda…', talking: 'Siz gaplashyapsiz',
-      ended: "Qo'ng'iroq tugadi", noAccountant: 'Buxgalter biriktirilmagan', contact: "Mas'ul shaxs: {{name}}",
+      ended: "Qo'ng'iroq tugadi", noAccountant: 'Buxgalter biriktirilmagan', contact: "Mas'ul shaxs: {{name}}", related: 'Aloqador shaxs: {{name}}',
+      contactLabel: "Mas'ul shaxs", relatedLabel: 'Aloqador shaxs', accountantLabel: 'Buxgalter', leadLabel: 'Yangi mijoz', today: 'Bugun', yesterday: 'Kecha', collapse: "Yig'ish", expand: 'Ochish',
     },
     viz: {
       talkShort: 'Gaplashish',

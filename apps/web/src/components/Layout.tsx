@@ -95,7 +95,7 @@ export function Layout() {
   const [chatPulse, setChatPulse] = useState(0);
   // Mobil menyu ochiq bo'lsa yozuvlar har doim ko'rinadi (WinPro sidebar mantiqi)
   const wide = expanded || mobileOpen;
-  const { enabled: snowOn } = useSnow();
+  const { visible: snowOn } = useSnow();
 
   // Mobil menyu ochiq: orqadagi sahifa scroll bo'lmasin (iOS'da tepada kontent ko'rinib qolmasin)
   useEffect(() => {
